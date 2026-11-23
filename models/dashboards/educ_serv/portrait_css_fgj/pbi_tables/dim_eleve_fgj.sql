@@ -34,8 +34,16 @@ select
     max(pnom) as prenom,
     concat(max(nom), ', ', max(pnom), ' (', spi.fiche, ')') as nom_prenom_fiche,
     max(date_naissance) as date_naissance,
+    max(code_lieu_naiss_ele_n) as code_lieu_naiss_ele_n,
     max(code_lieu_naiss_ele) as code_lieu_naiss_ele,
-    max(wltc.cf_descr_abreg) as desc_code_lieu_naiss_ele,
+    case
+        when max(code_lieu_naiss_ele_n) = 16
+        then 'Québec'
+        when max(code_lieu_naiss_ele_n) <> 16 and max(code_lieu_naiss_ele_n) < 50
+        then 'Canada Hors Québec'
+        else 'Hors Canada'
+    end as localisation_naissance,
+    max(wltc.cf_descr_abreg) as desc_code_lieu_naiss_ele_n,
     max(lieu_naiss) as lieu_naiss,
     max(langue_mater) as langue_mater,
     max(langue_maison) as langue_maison,
@@ -60,8 +68,8 @@ left join
     and wlt.nom_table = 'LANGUE'
 left join
     {{ ref("i_wl_descr") }} wltc
-    on wltc.code = el.code_lieu_naiss_ele
-    and wltc.nom_table = 'CODE_LIEU_NAISS'
+    on wltc.code = el.code_lieu_naiss_ele_n
+    and wltc.nom_table = 'CODE_LIEU_NAISS_ARIANE'
 left join
     {{ ref("i_gpm_e_adr") }} as adr
     on spi.fiche = adr.fiche and envoi_meq = '1' and nullif(date_fin_adr, '') is null
