@@ -9,8 +9,6 @@ models:
         - populations_adultes
         - portrait_css_fpfga
       schema: dashboard_portrait_css_fpfga
-      column_types:
-        raison_depart: nvarchar(5)
     description: >
         Table de rapports qui comptabilise la population adulte au sein du CSS selon le centre, le batisse, l'année, l'état de la formation, le type de parcours, le genre et le motif/raison de départ.
     tests:
@@ -103,4 +101,13 @@ models:
             - freq
             - fiche
             - no_seq_mat
-            - type_profil
+  - name: portrait_report_abandon_fp
+    config:
+      alias: report_abandon_fp
+      tags:
+        - educ_serv_adultes
+        - abandon_adultes
+        - portrait_css_fpfga
+      schema: dashboard_portrait_css_fpfga
+    description: >
+        Table de rapports qui comptabilise la population adulte au sein du CSS selon le centre, le batisse, l'année, l'état de la formation, le type de parcours, le genre et le motif/raison de départ.
