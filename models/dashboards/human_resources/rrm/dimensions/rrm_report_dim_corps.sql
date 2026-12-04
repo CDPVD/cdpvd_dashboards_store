@@ -21,9 +21,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 /*
     Dimension Corps d'emploi (code - description) des tables par période.
     Relations Power BI (corp_empl) : rrm_report_periode_faits,
-    rrm_report_periode_mensuel.
+    rrm_report_periode_mensuel, et tables de l'onglet Entonnoir
+    (rrm_report_experience_categorie et ses dérivées).
 */
 
 SELECT corp_empl FROM {{ ref("int_rrm_effectif_mensuel") }} WHERE corp_empl IS NOT NULL
 UNION
 SELECT corp_empl FROM {{ ref("int_rrm_evenements") }} WHERE corp_empl IS NOT NULL
+UNION
+SELECT corp_empl FROM {{ ref("rrm_report_experience_categorie") }} WHERE corp_empl IS NOT NULL

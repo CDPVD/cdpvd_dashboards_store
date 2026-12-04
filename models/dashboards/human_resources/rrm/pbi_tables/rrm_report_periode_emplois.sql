@@ -107,7 +107,7 @@ SELECT
             WHEN 'Démission' THEN N'🔴 '
             ELSE ''
         END,
-        R.[Nom complet], ' (', R.matr, ')'
+        EMP.[Nom complet], ' (', R.matr, ')'
     ) AS employe,
     R.ref_empl,
     CASE
@@ -148,7 +148,8 @@ LEFT JOIN {{ ref("dim_rrm_tranche_duree") }} AS T
     ON A.anciennete_mois >= T.mois_min
     AND (T.mois_max IS NULL OR A.anciennete_mois < T.mois_max)
 
-LEFT JOIN {{ ref("rrm_report_employe") }} AS EMP
+-- Nom et statut au CSS ; exclut les matricules absents de dim_employees
+INNER JOIN {{ ref("rrm_report_employe") }} AS EMP
     ON R.matr = EMP.matr
 
 -- Dernière ligne de l'emploi, emplois liés à la période seulement

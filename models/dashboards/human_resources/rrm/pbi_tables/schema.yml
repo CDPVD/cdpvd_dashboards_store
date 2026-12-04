@@ -122,3 +122,57 @@ models:
           combination_of_columns:
             - matr
             - mois_depuis_embauche
+
+  - name: rrm_report_entonnoir_evenements
+    description: >
+      Événements des passages de l'entonnoir (onglet Entonnoir par catégorie) :
+      une ligne par passage (matr x catégorie) x type_evenement (Entrée dans la
+      catégorie, Départ du CSS, Sortie vers une autre catégorie), avec
+      fin_mois / mois de l'événement. Colonnes additives : entree, depart,
+      sortie_autre_cat.
+    tests:
+      - core_dashboards_store.resolution:
+          combination_of_columns:
+            - matr
+            - cat_empl
+            - type_evenement
+
+  - name: rrm_report_entonnoir_mensuel
+    description: >
+      Séries mensuelles de l'entonnoir : une ligne par période (segment
+      Période) x mois de la période x passage x type_ligne (Effectif, Effectif mois précédent, événements du mois).
+      Taux du mois = SUM(depart ou sortie_autre_cat) / SUM(effectif_moyen).
+    tests:
+      - core_dashboards_store.resolution:
+          combination_of_columns:
+            - periode
+            - fin_mois
+            - matr
+            - cat_empl
+            - type_ligne
+
+  - name: rrm_report_entonnoir_pont
+    description: >
+      Cascade de l'entonnoir par tranche d'expérience : Ont atteint la tranche
+      (+), Départs du CSS, Sorties vers une autre catégorie, En cours dans la
+      tranche (-). SUM(variation) = Ont franchi la tranche (effectif_final).
+    tests:
+      - core_dashboards_store.resolution:
+          combination_of_columns:
+            - matr
+            - cat_empl
+            - tranche_ordre
+            - etape_ordre
+
+  - name: rrm_report_cohorte_categorie
+    description: >
+      Survie dans la catégorie : une ligne par passage de l'entonnoir x mois
+      depuis l'entrée (0 à 36, mois commencés seulement). present = encore
+      dans la catégorie à la fin du mois. Taux de survie = SUM(present) /
+      SUM(observe).
+    tests:
+      - core_dashboards_store.resolution:
+          combination_of_columns:
+            - matr
+            - cat_empl
+            - mois_depuis_entree

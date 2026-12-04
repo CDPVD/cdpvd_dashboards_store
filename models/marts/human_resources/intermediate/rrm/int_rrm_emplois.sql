@@ -16,6 +16,16 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #}
 
+{{
+    config(
+        post_hook=[
+            core_dashboards_store.create_clustered_index(
+                "{{ this }}", ["matr", "ref_empl", "ordre"], unique=True
+            )
+        ]
+    )
+}}
+
 /*
     Liste nominative de tous les emplois des employés du RRM (pedigree).
 
@@ -118,7 +128,6 @@ PERIODES AS (
 
 SELECT
     P.matr,
-    CONCAT(emp.last_name, ', ', emp.first_name) AS [Nom complet],
     P.ref_empl,
     P.date_debut,
     CASE WHEN P.date_fin >= '2079-01-01' THEN NULL ELSE P.date_fin END AS date_fin,
@@ -139,9 +148,6 @@ SELECT
     ) AS ordre
 
 FROM PERIODES AS P
-
-INNER JOIN {{ ref("dim_employees") }} AS emp
-    ON P.matr = emp.matr
 
 LEFT JOIN {{ ref("dim_mapper_job_group") }} AS jg
     ON P.corp_empl = jg.job_group

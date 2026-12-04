@@ -21,9 +21,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 /*
     Dimension Unité administrative (nom du lieu de travail) des tables par
     période. Relations Power BI (lieu_trav) : rrm_report_periode_faits,
-    rrm_report_periode_mensuel.
+    rrm_report_periode_mensuel, et tables de l'onglet Entonnoir
+    (rrm_report_experience_categorie et ses dérivées).
 */
 
 SELECT lieu_trav FROM {{ ref("int_rrm_effectif_mensuel") }} WHERE lieu_trav IS NOT NULL
 UNION
 SELECT lieu_trav FROM {{ ref("int_rrm_evenements") }} WHERE lieu_trav IS NOT NULL
+UNION
+SELECT lieu_trav FROM {{ ref("rrm_report_experience_categorie") }} WHERE lieu_trav IS NOT NULL

@@ -16,6 +16,16 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #}
 
+{{
+    config(
+        post_hook=[
+            core_dashboards_store.create_clustered_index(
+                "{{ this }}", ["fin_mois", "type_evenement", "matr"]
+            )
+        ]
+    )
+}}
+
 /*
     Événements datés du personnel régulier : une ligne par événement.
 

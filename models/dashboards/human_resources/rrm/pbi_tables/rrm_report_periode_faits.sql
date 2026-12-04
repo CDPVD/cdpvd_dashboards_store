@@ -16,7 +16,16 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #}
 
-{{ config(alias="rrm_report_periode_faits") }}
+{{
+    config(
+        alias="rrm_report_periode_faits",
+        post_hook=[
+            core_dashboards_store.create_clustered_index(
+                "{{ this }}", ["periode", "type_ligne", "matr"]
+            )
+        ]
+    )
+}}
 
 /*
     Indicateurs de période du tableau de bord RRM (page Mouvements du personnel),

@@ -45,3 +45,23 @@ models:
           - not_null
       - name: Mois
         description: Libellé du mois au format AAAA-MM, trié par fin_mois.
+
+  - name: rrm_report_dim_cohorte
+    description: >
+      Dimension Année de cohorte (année scolaire d'entrée dans la catégorie)
+      de l'onglet Entonnoir, triée par annee_cohorte_debut.
+    columns:
+      - name: annee_cohorte
+        tests:
+          - unique
+          - not_null
+
+  - name: rrm_report_dim_tranche_experience
+    description: >
+      Dimension Tranche d'expérience dans la catégorie (dim_rrm_tranche_duree),
+      triée par ordre : segment Tranche de l'onglet Entonnoir.
+    columns:
+      - name: experience_tranche
+        tests:
+          - unique
+          - not_null

@@ -24,10 +24,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
     Source : rrm_report_experience_categorie (une ligne par matr / catégorie).
 
-    Population : catégories dont l'entrée (date_debut_cat) est dans une année
-    scolaire >= annee_cohorte_min (stg_rrm_parametres). Les catégories
-    commencées avant sont exclues :
-    leur début n'est pas observé de façon fiable.
+    Population : passages dont l'entrée dans la catégorie est dans une année
+    scolaire >= annee_cohorte_min (est_population_entonnoir = 1). Les
+    catégories commencées avant sont exclues : leur début n'est pas observé
+    de façon fiable.
 
     Grain : une ligne par employé x catégorie x tranche atteinte. Une catégorie
     dont l'expérience est dans la tranche k apparaît dans les tranches 1..k.
@@ -55,12 +55,25 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
     Rétention au CSS seulement : retirer sortie_autre_cat du numérateur.
 
     effectif_observe = effectif_initial - en_cours (dénominateur des taux).
+
+    Attributs du passage (filtres) : catégorie, corps, unité, année de
+    cohorte ; motif_depart sur les passages terminés par un départ.
+
+    Pas de colonne periode : l'entonnoir suit tous les passages de la
+    population (cohortes >= annee_cohorte_min), sans fenêtre de calendrier.
+    Le segment Période ne filtre que les tables datées
+    (rrm_report_entonnoir_mensuel).
 */
 
 SELECT
     C.matr,
     C.cat_empl,
     C.cat_emp,
+    C.corp_empl,
+    C.lieu_trav,
+    C.annee_cohorte,
+    C.motif_depart_code,
+    C.motif_depart,
     -- Tranche d'expérience de la ligne (axe de l'entonnoir)
     T.ordre AS tranche_ordre,
     T.tranche,
@@ -75,16 +88,6 @@ SELECT
 
 FROM {{ ref("rrm_report_experience_categorie") }} AS C
 
-CROSS JOIN {{ ref("stg_rrm_parametres") }} AS PAR
-
-CROSS APPLY (
-    -- Année scolaire d'entrée dans la catégorie (var mois_reference)
-    SELECT
-        YEAR(C.date_debut_cat)
-        - CASE WHEN MONTH(C.date_debut_cat) < {{ var("mois_reference") | int }} THEN 1 ELSE 0 END
-        AS cohorte
-) AS COH
-
 -- Toutes les tranches atteintes : 1..tranche de l'expérience
 INNER JOIN {{ ref("dim_rrm_tranche_duree") }} AS T
     ON T.ordre <= C.experience_tranche_ordre
@@ -97,4 +100,4 @@ CROSS APPLY (
         CASE WHEN T.mois_max IS NULL THEN 1 ELSE 0 END AS est_tranche_ouverte
 ) AS F
 
-WHERE COH.cohorte >= PAR.annee_cohorte_min
+WHERE C.est_population_entonnoir = 1

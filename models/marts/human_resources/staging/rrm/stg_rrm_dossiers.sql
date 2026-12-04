@@ -1,4 +1,13 @@
-{{ config(materialized='table') }}
+{{
+    config(
+        materialized='table',
+        post_hook=[
+            core_dashboards_store.create_clustered_index(
+                "{{ this }}", ["matr"], unique=True
+            )
+        ]
+    )
+}}
 
 /*
     Dossiers d'employés : une seule ligne par matricule.

@@ -1,4 +1,13 @@
-{{ config(materialized='table') }}
+{{
+    config(
+        materialized='table',
+        post_hook=[
+            core_dashboards_store.create_clustered_index(
+                "{{ this }}", ["matr", "ref_empl"], unique=True
+            )
+        ]
+    )
+}}
 
 /*
     Emplois : une ligne par matricule / emploi, avec la catégorie d'emploi

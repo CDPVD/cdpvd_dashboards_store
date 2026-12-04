@@ -16,7 +16,16 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #}
 
-{{ config(alias="rrm_report_employe") }}
+{{
+    config(
+        alias="rrm_report_employe",
+        post_hook=[
+            core_dashboards_store.create_clustered_index(
+                "{{ this }}", ["matr"], unique=True
+            )
+        ]
+    )
+}}
 
 /*
     Dimension Employé(e) : une ligne par employé du RRM (matr).
@@ -33,13 +42,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 SELECT
     S.matr,
-    CONCAT(emp.last_name, ', ', emp.first_name) AS [Nom complet],
+    CONCAT(dos.nom, ', ', dos.prnom) AS [Nom complet],
     S.statut_emploi
 
 -- Période la plus récente du matricule (fact_rrm_retention)
 FROM {{ ref("fact_rrm_retention") }} AS S
 
+-- Exclut les matricules absents de dim_employees
 INNER JOIN {{ ref("dim_employees") }} AS emp
     ON S.matr = emp.matr
+
+-- Nom et prénom : retirés de dim_employees dans le core (v0.23.1)
+INNER JOIN {{ ref("i_pai_dos") }} AS dos
+    ON S.matr = dos.matr
 
 WHERE S.est_periode_recente_matr = 1

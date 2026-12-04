@@ -16,6 +16,16 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #}
 
+{{
+    config(
+        post_hook=[
+            core_dashboards_store.create_clustered_index(
+                "{{ this }}", ["fin_mois", "matr"], unique=True
+            )
+        ]
+    )
+}}
+
 /*
     Effectif régulier en fin de mois : une ligne par mois x employé en emploi.
 
@@ -39,7 +49,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 WITH MOIS AS (
     SELECT
-        EOMONTH(DATEADD(MONTH, -N.decalage, PAR.aujourdhui)) AS fin_mois,
+        EOMONTH(DATEADD(MONTH, -N.decalage, PAR.aujourdhui)) AS fin_mois,   -- EOMONTH => End of Month
         CASE
             WHEN EOMONTH(DATEADD(MONTH, -N.decalage, PAR.aujourdhui)) > PAR.aujourdhui
                 THEN PAR.aujourdhui

@@ -6,17 +6,12 @@ models:
     description: >
       Table d'interface. Utilisée uniquement pour pallier à une enventuelle absence (complète ou partielle) de la table 'pai_hchq_pmnt_dist_cmpt' de la base de données source.
       
-  - name: i_pai_hchq_pmnt
-    tags: ["interface"]
-    description: >
-      Table d'interface. Utilisée uniquement pour pallier à une enventuelle absence (complète ou partielle) de la table 'pai_hchq_pmnt' de la base de données source.
-       Historique de paiement pour chaque matricule.
-       
-  - name: i_pai_hchq
-    tags: ["interface"]
-    description: >
-      Table d'interface. Utilisée uniquement pour pallier à une enventuelle absence (complète ou partielle) de la table 'pai_hchq' de la base de données source.
-       Detail des cheques recus par chaque matricule.
+  # i_pai_hchq_pmnt : documenté dans le core (models/interfaces/paie/schema.yml).
+  # Le SQL cdpvd garde les noms bruts (mode, code_prov) et ajoute
+  # mnt_cour_trait_diff / no_cmpt_cour_trait_diff (fact_h_remun).
+
+  # i_pai_hchq : documenté dans le core (models/interfaces/paie/schema.yml).
+  # Le SQL cdpvd ajoute gr_paie, date_cheq, etat_cheq et no_per (fact_h_remun).
 
   - name: i_pai_tab_cal_per
     tags: ["interface"]

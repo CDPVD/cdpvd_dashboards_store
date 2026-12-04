@@ -1,4 +1,13 @@
-{{ config(materialized='table') }}
+{{
+    config(
+        materialized='table',
+        post_hook=[
+            core_dashboards_store.create_clustered_index(
+                "{{ this }}", ["matr", "cat_empl", "no_periode"], unique=True
+            )
+        ]
+    )
+}}
 
 /*
     Périodes d'emploi continues (fusion des périodes d'historique qui se

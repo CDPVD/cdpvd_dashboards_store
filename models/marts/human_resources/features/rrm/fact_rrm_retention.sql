@@ -1,4 +1,16 @@
-{{ config(materialized='table') }}
+{{
+    config(
+        materialized='table',
+        post_hook=[
+            core_dashboards_store.create_clustered_index(
+                "{{ this }}", ["matr", "cat_empl", "no_periode"], unique=True
+            ),
+            core_dashboards_store.create_nonclustered_index(
+                "{{ this }}", ["date_debut", "date_fin"]
+            )
+        ]
+    )
+}}
 
 /*
     Ancienneté et rétention par tranche de durée d'emploi.

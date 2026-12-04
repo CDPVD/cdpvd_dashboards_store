@@ -1,4 +1,13 @@
-{{ config(materialized='table') }}
+{{
+    config(
+        materialized='table',
+        post_hook=[
+            core_dashboards_store.create_clustered_index(
+                "{{ this }}", ["matr", "cat_empl", "debut", "fin"]
+            )
+        ]
+    )
+}}
 
 /*
     Périodes d'historique de l'emploi principal (emplois réguliers seulement),
