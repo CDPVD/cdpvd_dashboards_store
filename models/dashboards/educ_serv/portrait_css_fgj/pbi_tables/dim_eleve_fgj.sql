@@ -48,6 +48,7 @@ select
     max(langue_mater) as langue_mater,
     max(langue_maison) as langue_maison,
     max(wlt.cf_descr_abreg) as desc_langue_mater,
+    max(wltmai.cf_descr_abreg) as desc_langue_maison,
     max(code_post) as code_post,
     max(ville) as ville,
     max(tel) as tel,
@@ -67,10 +68,16 @@ left join
     on wlt.code = el.langue_mater
     and wlt.nom_table = 'LANGUE'
 left join
+    {{ ref("i_wl_descr") }} wltmai
+    on wltmai.code = el.langue_maison
+    and wltmai.nom_table = 'LANGUE'
+left join
     {{ ref("i_wl_descr") }} wltc
     on wltc.code = el.code_lieu_naiss_ele_n
     and wltc.nom_table = 'CODE_LIEU_NAISS_ARIANE'
 left join
     {{ ref("i_gpm_e_adr") }} as adr
-    on spi.fiche = adr.fiche and envoi_meq = '1' and nullif(date_fin_adr, '') is null
+    on spi.fiche = adr.fiche
+    and envoi_meq = '1'
+    and nullif(date_fin_adr, '') is null
 group by spi.code_perm, spi.fiche

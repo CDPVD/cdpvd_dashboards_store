@@ -47,7 +47,7 @@ with
             dan.type_prog_part as type_programme_particulier,
             mes.type_mesure,
             mes.is_francisation,
-            des_mes.cf_descr_abreg as description_type_mesure,
+            des_mes.cf_descr as description_type_mesure,
             dan.grille
         from {{ ref("spine") }} as spi
         inner join

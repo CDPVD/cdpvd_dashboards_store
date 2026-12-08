@@ -33,9 +33,24 @@ models:
         - educ_serv
         - populations
         - portrait_css_fgj
+      schema: "portrait_css_fgj"
+    description: >
+      Table de fait répertoriant les informations statiques pour chaque élève dans les centres.
+    tests:
+      - core_dashboards_store.resolution:
+          combination_of_columns:
+            - fiche
+            - id_eco
+  - name: portrait_report_effectif_fgj
+    config:
+      alias: report_effectif_fgj
+      tags:
+        - educ_serv
+        - populations
+        - portrait_css_fgj
       schema: "dashboard_portrait_css_fgj"
     description: >
-      Table de dimension répertoriant les informations statiques pour chaque élève dans les centres.
+      Table du rapport effectif répertoriant les informations statiques pour chaque élève dans les centres.
     tests:
       - core_dashboards_store.resolution:
           combination_of_columns:
