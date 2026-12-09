@@ -98,6 +98,7 @@ with
             end as type_mesure_n,
             difficulte,
             is_doubleur,
+            sum(is_doubleur) over (partition by src.fiche) as nbr_doubleur,
             age_30_sept,
             type_parcours,
             type_programme_particulier,
@@ -137,6 +138,8 @@ select
     difficulte,
     des_diff.cf_descr as desc_difficulte,
     is_doubleur,
+    nbr_doubleur,
+    case when nbr_doubleur > 0 then 'Oui' else 'Non' end as doubleur_une_fois,
     age_30_sept,
     type_parcours,
     case

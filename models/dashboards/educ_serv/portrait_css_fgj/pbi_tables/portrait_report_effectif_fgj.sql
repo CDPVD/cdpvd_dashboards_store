@@ -41,11 +41,9 @@ select
     plan_interv_ehdaa,
     niveau_scolaire,
     difficulte,
-    case
-        when is_doubleur = 1
-        then 'Oui'
-        else 'Non'
-    end as is_doubleur,
+    case when is_doubleur = 1 then 'Oui' else 'Non' end as is_doubleur,
+    nbr_doubleur,
+    doubleur_une_fois,
     age_30_sept,
     type_parcours,
     description_type_parcours,
@@ -66,11 +64,7 @@ select
     type_mesure_n,
     services_francisation,
     type_classe_francisation,
-    case 
-        when is_francisation = 1
-        then 'Oui'
-        else 'Non'
-    end as is_francisation,
+    case when is_francisation = 1 then 'Oui' else 'Non' end as is_francisation,
     description_type_mesure,
     description_type_mesure_n,
     grille,
