@@ -41,7 +41,7 @@ WITH P AS (
 ),
 
 EM AS (
-    SELECT * FROM {{ ref("int_rrm_effectif_mensuel") }}
+    SELECT * FROM {{ ref("fact_rrm_effectif_mensuel") }}
 ),
 
 LIGNES AS (
@@ -100,7 +100,7 @@ LIGNES AS (
         CASE WHEN EV.type_evenement = 'Départ' THEN 1 ELSE 0 END,
         CASE WHEN EV.type_evenement = 'Mouvement vertical' THEN 1 ELSE 0 END
     FROM P
-    INNER JOIN {{ ref("int_rrm_evenements") }} AS EV
+    INNER JOIN {{ ref("fact_rrm_evenements") }} AS EV
         ON EV.fin_mois > P.date_debut
         AND EV.fin_mois <= P.date_fin
 )

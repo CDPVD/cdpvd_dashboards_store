@@ -12,7 +12,7 @@
     Un ETAT NULL n'est ni actif ni une fin d'emploi : la condition et sa
     négation (NOT ...) sont toutes deux inconnues, donc fausses.
 
-    Utilisée par fact_rrm_retention, int_rrm_evenements et int_rrm_emplois.
+    Utilisée par fact_rrm_retention, fact_rrm_evenements et fact_rrm_emplois_historique.
 #}
 
 {% macro rrm_est_etat_actif(etat) %}

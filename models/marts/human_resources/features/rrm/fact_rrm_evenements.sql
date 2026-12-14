@@ -58,7 +58,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
     fin_mois : dernier jour du mois de l'événement.
 
-    Étape intermédiaire de rrm_report_periode_faits et
+    Utilisée par rrm_report_periode_faits et
     rrm_report_periode_mensuel.
 */
 

@@ -20,11 +20,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 /*
     Dimension Mois (axe des graphiques mensuels) : mois de
-    int_rrm_effectif_mensuel. Mois = libellé AAAA-MM, trié par fin_mois.
+    fact_rrm_effectif_mensuel. Mois = libellé AAAA-MM, trié par fin_mois.
     Relation Power BI (fin_mois) : rrm_report_periode_mensuel.
 */
 
 SELECT DISTINCT
     fin_mois,
     FORMAT(fin_mois, 'yyyy-MM') AS Mois
-FROM {{ ref("int_rrm_effectif_mensuel") }}
+FROM {{ ref("fact_rrm_effectif_mensuel") }}

@@ -33,11 +33,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
     Grain : une ligne par période x employé x type_ligne :
       - Effectif initial : en emploi à date_debut (attributs à date_debut).
-            retenu = 1 si toujours en emploi au CSS à date_fin, peu importe
-            la catégorie ou l'unité (taux de rétention).
+            retenu = 1 si aucun départ du CSS (fact_rrm_evenements, même
+            règle que la carte Départs) entre date_debut et date_fin, peu
+            importe la catégorie, l'unité ou le statut (régulier ou non)
+            à date_fin. Effectif initial - départs parmi eux = retenus.
       - Effectif final   : en emploi à date_fin (attributs à date_fin).
       - Embauche / Départ / Mouvement vertical : événement de
-            int_rrm_evenements dont fin_mois est dans ]date_debut, date_fin]
+            fact_rrm_evenements dont fin_mois est dans ]date_debut, date_fin]
             (attributs à la date de l'événement).
 
     Colonnes additives (Power BI : SUM) :
@@ -52,14 +54,19 @@ WITH P AS (
 ),
 
 EM AS (
-    SELECT * FROM {{ ref("int_rrm_effectif_mensuel") }}
+    SELECT * FROM {{ ref("fact_rrm_effectif_mensuel") }}
 ),
 
--- Employés en emploi à la fin de chaque période
-FINAUX AS (
-    SELECT DISTINCT P.[Période] AS periode, EM.matr
+-- Employés partis du CSS pendant chaque période. Bornes sur la date réelle
+-- du départ (et non fin_mois) : un départ le jour de la photo initiale
+-- (présent à date_debut) n'est pas retenu.
+PARTIS AS (
+    SELECT DISTINCT P.[Période] AS periode, EV.matr
     FROM P
-    INNER JOIN EM ON EM.fin_mois = P.date_fin
+    INNER JOIN {{ ref("fact_rrm_evenements") }} AS EV
+        ON EV.type_evenement = 'Départ'
+        AND EV.date_evenement >= P.date_debut
+        AND EV.date_evenement <= P.date_fin
 ),
 
 LIGNES AS (
@@ -77,15 +84,15 @@ LIGNES AS (
         0 AS embauche,
         0 AS depart,
         0 AS mouvement,
-        CASE WHEN FI.matr IS NOT NULL THEN 1 ELSE 0 END AS retenu,
+        CASE WHEN PA.matr IS NULL THEN 1 ELSE 0 END AS retenu,
         CAST(NULL AS NVARCHAR(10)) AS motif_depart_code,
         CAST(NULL AS NVARCHAR(200)) AS motif_depart,
         P.facteur_annualisation
     FROM P
     INNER JOIN EM ON EM.fin_mois = P.date_debut
-    LEFT JOIN FINAUX AS FI
-        ON FI.periode = P.[Période]
-        AND FI.matr = EM.matr
+    LEFT JOIN PARTIS AS PA
+        ON PA.periode = P.[Période]
+        AND PA.matr = EM.matr
 
     UNION ALL
 
@@ -125,7 +132,7 @@ LIGNES AS (
         EV.motif_depart,
         P.facteur_annualisation
     FROM P
-    INNER JOIN {{ ref("int_rrm_evenements") }} AS EV
+    INNER JOIN {{ ref("fact_rrm_evenements") }} AS EV
         ON EV.fin_mois > P.date_debut
         AND EV.fin_mois <= P.date_fin
 )

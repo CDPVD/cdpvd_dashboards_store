@@ -25,17 +25,17 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
     nouveaux employés) : proportion des personnes embauchées qui sont encore
     en emploi régulier au CSS k mois après leur embauche.
 
-    Embauche : événement Embauche de int_rrm_evenements (début de la
+    Embauche : événement Embauche de fact_rrm_evenements (début de la
     première période régulière du matricule), dont le mois est couvert par
-    int_rrm_effectif_mensuel (sinon la présence ne peut pas être vérifiée).
+    fact_rrm_effectif_mensuel (sinon la présence ne peut pas être vérifiée).
 
     Grain : une ligne par embauche x mois_depuis_embauche (0 à {{ nb_mois_suivi }}),
     limitée aux mois déjà écoulés (EOMONTH(mois d'embauche, k) <= dernier
-    mois de int_rrm_effectif_mensuel) : une cohorte récente n'est observée
+    mois de fact_rrm_effectif_mensuel) : une cohorte récente n'est observée
     que sur les mois disponibles.
 
       observe = 1 (dénominateur)
-      present = 1 si l'employé est dans int_rrm_effectif_mensuel à la fin
+      present = 1 si l'employé est dans fact_rrm_effectif_mensuel à la fin
                 du mois k, peu importe la catégorie ou l'unité
       Taux de survie = SUM(present) / SUM(observe)
 
@@ -45,7 +45,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 WITH EM AS (
-    SELECT matr, fin_mois FROM {{ ref("int_rrm_effectif_mensuel") }}
+    SELECT matr, fin_mois FROM {{ ref("fact_rrm_effectif_mensuel") }}
 ),
 
 BORNES AS (
@@ -60,7 +60,7 @@ EMBAUCHES AS (
         EV.cat_emp,
         EV.corp_empl,
         EV.lieu_trav
-    FROM {{ ref("int_rrm_evenements") }} AS EV
+    FROM {{ ref("fact_rrm_evenements") }} AS EV
     CROSS JOIN BORNES AS B
     WHERE EV.type_evenement = 'Embauche'
       AND EV.fin_mois >= B.mois_min

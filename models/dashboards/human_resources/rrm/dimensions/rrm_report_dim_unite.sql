@@ -25,8 +25,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
     (rrm_report_experience_categorie et ses dérivées).
 */
 
-SELECT lieu_trav FROM {{ ref("int_rrm_effectif_mensuel") }} WHERE lieu_trav IS NOT NULL
+SELECT lieu_trav FROM {{ ref("fact_rrm_effectif_mensuel") }} WHERE lieu_trav IS NOT NULL
 UNION
-SELECT lieu_trav FROM {{ ref("int_rrm_evenements") }} WHERE lieu_trav IS NOT NULL
+SELECT lieu_trav FROM {{ ref("fact_rrm_evenements") }} WHERE lieu_trav IS NOT NULL
 UNION
 SELECT lieu_trav FROM {{ ref("rrm_report_experience_categorie") }} WHERE lieu_trav IS NOT NULL

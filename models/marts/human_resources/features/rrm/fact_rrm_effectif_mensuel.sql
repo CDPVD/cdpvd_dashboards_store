@@ -38,10 +38,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
     catégories qui se chevauchent), la période commencée le plus récemment
     est retenue : une seule ligne par employé et par mois.
 
+    Il doit aussi avoir, à date_photo, au moins un emploi pai_hemp actif
+    (macro rrm_est_etat_actif : ETAT A, P, S ou C10 — même règle que les
+    départs de fact_rrm_retention / fact_rrm_evenements). Sans cette
+    condition, une période régulière restée ouverte comptait des personnes
+    parties depuis des années (ex. retraité encore payé). L'état est utilisé
+    plutôt qu'un délai de paie : le personnel à 10 mois n'est pas payé
+    l'été mais garde un état actif en juillet.
+
     Attributs : catégorie / corps / lieu de cette période et ancienneté au CSS
     à date_photo (depuis le premier DATE_ENG).
 
-    Étape intermédiaire de rrm_report_periode, rrm_report_periode_faits,
+    Utilisée par rrm_report_periode, rrm_report_periode_faits,
     rrm_report_periode_mensuel et rrm_report_dim_mois.
 */
 
@@ -63,6 +71,33 @@ WITH MOIS AS (
     ) AS N (decalage)
 ),
 
+-- Continuité : un employé qui quitte temporairement le régulier (intérim,
+-- remplacement) puis y revient SANS départ reste compté entre ses deux
+-- périodes régulières, avec les attributs de la période précédente. La fin
+-- de chaque période est prolongée jusqu'à la veille de la période suivante
+-- du même matricule (toutes catégories) ; la dernière période n'est pas
+-- prolongée. La condition d'emploi actif (ci-dessous) s'applique toujours.
+PERIODES AS (
+    SELECT
+        R.matr,
+        R.ce,
+        R.lt,
+        R.cat_empl,
+        R.date_debut,
+        CASE
+            WHEN DATEADD(DAY, -1, X.debut_suivant) > R.date_fin
+                THEN DATEADD(DAY, -1, X.debut_suivant)
+            ELSE R.date_fin
+        END AS date_fin_continue
+    FROM {{ ref("fact_rrm_retention") }} AS R
+    OUTER APPLY (
+        SELECT MIN(R2.date_debut) AS debut_suivant
+        FROM {{ ref("fact_rrm_retention") }} AS R2
+        WHERE R2.matr = R.matr
+          AND R2.date_debut > R.date_fin
+    ) AS X
+),
+
 EN_EMPLOI AS (
     SELECT
         M.fin_mois,
@@ -75,9 +110,17 @@ EN_EMPLOI AS (
             ORDER BY R.date_debut DESC, R.cat_empl
         ) AS rang
     FROM MOIS AS M
-    INNER JOIN {{ ref("fact_rrm_retention") }} AS R
+    INNER JOIN PERIODES AS R
         ON R.date_debut <= M.date_photo
-        AND R.date_fin >= M.date_photo
+        AND R.date_fin_continue >= M.date_photo
+    WHERE EXISTS (
+        SELECT 1
+        FROM {{ ref("i_pai_hemp") }} AS H
+        WHERE H.matr = R.matr
+          AND {{ rrm_est_etat_actif("H.etat") }}
+          AND H.date_eff <= M.date_photo
+          AND (H.date_fin IS NULL OR H.date_fin >= M.date_photo)
+    )
 )
 
 SELECT

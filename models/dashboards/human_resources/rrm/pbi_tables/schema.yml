@@ -6,11 +6,42 @@ models:
     description: >
       Dimension Employé(e) : une ligne par employé du RRM avec Nom complet
       (recherche de la liste nominative) et statut_emploi (Actif, Inactif,
-      Démission), qui donne l'icône de rrm_report_periode_emplois.
+      Démission), qui donne l'icône de rrm_report_periode_emplois, ainsi que
+      l'ancienneté au CSS et l'expérience dans la catégorie actuelle (ou
+      dernière pour un départ), calculées à aujourd'hui ou au départ.
     columns:
       - name: matr
         tests:
           - unique
+          - not_null
+      - name: anciennete_tranche
+        description: >
+          Tranche d'ancienneté au CSS (premier DATE_ENG à aujourd'hui, ou à la
+          fin de la dernière période pour un Inactif / une Démission).
+        tests:
+          - not_null
+      - name: experience_tranche
+        description: >
+          Tranche d'expérience dans la catégorie actuelle (premier chiffre du
+          corps d'emploi), depuis l'entrée dans la catégorie, interruptions
+          exclues.
+        tests:
+          - not_null
+      - name: dernier_evenement
+        description: >
+          Événement le plus récent (Embauche, Mouvement vertical, Départ) ;
+          un départ est toujours retenu comme dernier événement.
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - Embauche
+                - Mouvement vertical
+                - Départ
+      - name: depuis_evenement_tranche
+        description: >
+          Tranche du temps écoulé entre dernier_evenement et aujourd'hui.
+        tests:
           - not_null
 
   - name: rrm_report_experience_categorie
@@ -18,33 +49,20 @@ models:
       Une ligne par employé et catégorie d'emploi : tranche d'expérience dans
       la catégorie, tranche d'ancienneté au CSS, date d'entrée dans la
       catégorie, est_categorie_actuelle et issue exclusive (en_cours, depart,
-      sortie_autre_cat). Source de rrm_report_entonnoir_categorie.
+      sortie_autre_cat). Source de rrm_report_employe.
     tests:
       - core_dashboards_store.resolution:
           combination_of_columns:
             - matr
             - cat_empl
-
-  - name: rrm_report_entonnoir_categorie
-    description: >
-      Entonnoir de rétention dans la catégorie d'emploi, selon la tranche
-      d'expérience (source rrm_report_experience_categorie). Une ligne par
-      employé x catégorie x tranche atteinte, avec effectif_initial, en_cours,
-      depart, sortie_autre_cat et effectif_final
-      (effectif_initial - depart - sortie_autre_cat - en_cours = effectif_final)
-      et effectif_observe (= effectif_initial - en_cours).
-    tests:
-      - core_dashboards_store.resolution:
-          combination_of_columns:
-            - matr
-            - cat_empl
-            - tranche_ordre
 
   - name: rrm_report_periode
     description: >
-      Périodes du segment « Période » (3 à 120 derniers mois) : date_debut
-      (photo de l'effectif initial), date_fin (dernier mois de
-      rrm_report_effectif_mensuel) et facteur_annualisation (12 / nb_mois).
+      Tranches du segment « Depuis l'événement » (0-3 mois à 5 ans et +),
+      lues comme des fenêtres dans le passé : date_debut (photo de
+      l'effectif initial, mois_max mois avant le dernier mois), date_fin
+      (photo de l'effectif final, mois_min mois avant), Ordre (tri), Mois
+      (durée) et facteur_annualisation (12 / Mois).
     columns:
       - name: Période
         tests:
@@ -65,8 +83,9 @@ models:
           - not_null
       - name: retenu
         description: >
-          Effectif initial seulement : 1 si toujours en emploi au CSS à la
-          fin de la période (peu importe la catégorie ou l'unité).
+          Effectif initial seulement : 1 si aucun départ du CSS pendant la
+          période (même règle que les départs ; peu importe la catégorie,
+          l'unité ou le statut régulier à la fin).
 
   - name: rrm_report_periode_mensuel
     description: >
@@ -123,56 +142,14 @@ models:
             - matr
             - mois_depuis_embauche
 
-  - name: rrm_report_entonnoir_evenements
+  - name: rrm_report_pont_depuis_evenement
     description: >
-      Événements des passages de l'entonnoir (onglet Entonnoir par catégorie) :
-      une ligne par passage (matr x catégorie) x type_evenement (Entrée dans la
-      catégorie, Départ du CSS, Sortie vers une autre catégorie), avec
-      fin_mois / mois de l'événement. Colonnes additives : entree, depart,
-      sortie_autre_cat.
-    tests:
-      - core_dashboards_store.resolution:
-          combination_of_columns:
-            - matr
-            - cat_empl
-            - type_evenement
-
-  - name: rrm_report_entonnoir_mensuel
-    description: >
-      Séries mensuelles de l'entonnoir : une ligne par période (segment
-      Période) x mois de la période x passage x type_ligne (Effectif, Effectif mois précédent, événements du mois).
-      Taux du mois = SUM(depart ou sortie_autre_cat) / SUM(effectif_moyen).
-    tests:
-      - core_dashboards_store.resolution:
-          combination_of_columns:
-            - periode
-            - fin_mois
-            - matr
-            - cat_empl
-            - type_ligne
-
-  - name: rrm_report_entonnoir_pont
-    description: >
-      Cascade de l'entonnoir par tranche d'expérience : Ont atteint la tranche
-      (+), Départs du CSS, Sorties vers une autre catégorie, En cours dans la
-      tranche (-). SUM(variation) = Ont franchi la tranche (effectif_final).
-    tests:
-      - core_dashboards_store.resolution:
-          combination_of_columns:
-            - matr
-            - cat_empl
-            - tranche_ordre
-            - etape_ordre
-
-  - name: rrm_report_cohorte_categorie
-    description: >
-      Survie dans la catégorie : une ligne par passage de l'entonnoir x mois
-      depuis l'entrée (0 à 36, mois commencés seulement). present = encore
-      dans la catégorie à la fin du mois. Taux de survie = SUM(present) /
-      SUM(observe).
-    tests:
-      - core_dashboards_store.resolution:
-          combination_of_columns:
-            - matr
-            - cat_empl
-            - mois_depuis_entree
+      Pont du segment « Depuis l'événement » en cumul : une ligne par
+      employé x tranche atteinte (depuis au moins X). Relié à
+      rrm_report_employe (matr), filtrage dans les deux sens.
+    columns:
+      - name: matr
+      - name: depuis_evenement_min
+        description: Libellé « X et + » de la tranche atteinte.
+      - name: depuis_evenement_min_ordre
+        description: Ordre de tri du libellé.

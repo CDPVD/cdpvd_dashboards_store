@@ -23,7 +23,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
     (page Mouvements du personnel), calculée d'avance pour chaque période
     de rrm_report_periode.
 
-    Source : int_rrm_emplois (périodes d'emploi de pai_hemp).
+    Source : fact_rrm_emplois_historique (périodes d'emploi de pai_hemp).
 
     Grain : une ligne par période x matricule x emploi (ref_empl), pour les
     emplois liés à la période :
@@ -52,9 +52,9 @@ WITH P AS (
 ),
 
 E AS (
-    -- est_fin : ETAT de fin d'emploi (int_rrm_emplois, macro rrm_est_etat_actif)
+    -- est_fin : ETAT de fin d'emploi (fact_rrm_emplois_historique, macro rrm_est_etat_actif)
     SELECT EM.*
-    FROM {{ ref("int_rrm_emplois") }} AS EM
+    FROM {{ ref("fact_rrm_emplois_historique") }} AS EM
 ),
 
 -- Lignes commencées au plus tard à la fin de la période

@@ -50,10 +50,10 @@ WITH COLLECT_INFO AS (
         AND EMPL.is_reg = 1
     CROSS APPLY (
         -- Seuls les paiements d'emplois réguliers prolongent la période.
-        -- int_rrm_paiements_reguliers est indexée sur (matr, cat_empl, date_cheq) :
+        -- stg_rrm_paiements_reguliers est indexée sur (matr, cat_empl, date_cheq) :
         -- recherche d'index au lieu d'un parcours de la table de paie.
         SELECT MAX(X.date_cheq) AS dernier_paiement
-        FROM {{ ref("int_rrm_paiements_reguliers") }} AS X
+        FROM {{ ref("stg_rrm_paiements_reguliers") }} AS X
         WHERE X.matr = HIS.MATR
           AND X.cat_empl = EMPL.cat_empl
           AND X.date_cheq >= HIS.VALID_FROM

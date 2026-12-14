@@ -40,7 +40,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
     date_fin : NULL si la période est encore ouverte (2079-06-06 dans la paie).
 
-    Étape intermédiaire de rrm_report_periode_emplois.
+    Utilisée par rrm_report_periode_emplois.
 */
 
 WITH HEMP AS (

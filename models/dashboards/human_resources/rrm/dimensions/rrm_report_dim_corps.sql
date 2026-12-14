@@ -25,8 +25,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
     (rrm_report_experience_categorie et ses dérivées).
 */
 
-SELECT corp_empl FROM {{ ref("int_rrm_effectif_mensuel") }} WHERE corp_empl IS NOT NULL
+SELECT corp_empl FROM {{ ref("fact_rrm_effectif_mensuel") }} WHERE corp_empl IS NOT NULL
 UNION
-SELECT corp_empl FROM {{ ref("int_rrm_evenements") }} WHERE corp_empl IS NOT NULL
+SELECT corp_empl FROM {{ ref("fact_rrm_evenements") }} WHERE corp_empl IS NOT NULL
 UNION
 SELECT corp_empl FROM {{ ref("rrm_report_experience_categorie") }} WHERE corp_empl IS NOT NULL

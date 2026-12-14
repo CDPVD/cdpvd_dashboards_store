@@ -40,7 +40,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                            et des tables rrm_report_entonnoir_*
       issue              : En cours / Départ du CSS / Sortie vers une autre
                            catégorie (libellé de l'issue exclusive ci-dessous)
-      motif_depart       : motif du départ du CSS (int_rrm_evenements),
+      motif_depart       : motif du départ du CSS (fact_rrm_evenements),
                            sur un passage terminé par un départ seulement
 
     Indicateurs 0/1 :
@@ -54,8 +54,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                            ou a quitté le régulier en gardant un emploi actif
                            (statut Inactif)
 
-    Source de rrm_report_entonnoir_categorie et des tables
-    rrm_report_entonnoir_*. Relation : rrm_report_employe (matr).
+    Source de rrm_report_employe (catégorie actuelle : ancienneté,
+    expérience, motif de départ) et des dimensions Catégorie / Corps /
+    Unité. N'est plus importée dans Power BI (entonnoir retiré le
+    2026-12-10).
 */
 
 WITH PERIODES AS (
@@ -172,6 +174,6 @@ INNER JOIN {{ ref("dim_mapper_job_group") }} AS jg
 LEFT JOIN {{ ref("dim_mapper_workplace") }} AS wp
     ON C.lt = wp.workplace
 
-LEFT JOIN {{ ref("int_rrm_evenements") }} AS EV
+LEFT JOIN {{ ref("fact_rrm_evenements") }} AS EV
     ON C.matr = EV.matr
     AND EV.type_evenement = 'Départ'

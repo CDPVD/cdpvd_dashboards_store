@@ -21,12 +21,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 /*
     Dimension Catégorie d'emploi du tableau de bord RRM : catégories présentes
     dans les tables de faits. Relations Power BI (cat_emp) :
-    rrm_report_experience_categorie, rrm_report_entonnoir_categorie,
     rrm_report_periode_faits, rrm_report_periode_mensuel.
 */
 
 SELECT cat_emp FROM {{ ref("rrm_report_experience_categorie") }} WHERE cat_emp IS NOT NULL
 UNION
-SELECT cat_emp FROM {{ ref("int_rrm_effectif_mensuel") }} WHERE cat_emp IS NOT NULL
+SELECT cat_emp FROM {{ ref("fact_rrm_effectif_mensuel") }} WHERE cat_emp IS NOT NULL
 UNION
-SELECT cat_emp FROM {{ ref("int_rrm_evenements") }} WHERE cat_emp IS NOT NULL
+SELECT cat_emp FROM {{ ref("fact_rrm_evenements") }} WHERE cat_emp IS NOT NULL

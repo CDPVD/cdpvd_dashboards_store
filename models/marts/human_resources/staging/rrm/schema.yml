@@ -51,3 +51,12 @@ models:
       tags:
         - rrm
         - human_resources
+
+  - name: stg_rrm_paiements_reguliers
+    description: >
+      Dates de paiement d'emplois réguliers par matricule et catégorie d'emploi.
+      Pré-agrégation indexée de i_pai_hchq_pmnt pour stg_rrm_periodes_historique.
+    config:
+      tags:
+        - rrm
+        - human_resources
