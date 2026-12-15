@@ -26,7 +26,15 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
         ]
     )
 }}
-
+with
+    promat_unique as (
+        select
+            *,
+            row_number() over (
+                partition by fiche, no_seq_mat, mat, ord_chrono order by occurrence asc
+            ) as rn
+        from {{ ref("i_e_promat_adultes") }}
+    )
 select
     pop.code_perm,
     pop.population,
@@ -74,11 +82,10 @@ inner join
     and matfpfga.fiche = matele.fiche
 inner join {{ ref("i_t_mat_adultes") }} as matd on matd.mat = matfpfga.mat
 inner join
-    {{ ref("i_e_promat_adultes") }} as promat
+    promat_unique as promat
     on promat.mat = matfpfga.mat
     and promat.no_seq_mat = matfpfga.no_seq_mat
     and promat.fiche = matfpfga.fiche
     and promat.ord_chrono = matfpfga.ord_chrono
-where
-    matfpfga.annee >= {{ core_dashboards_store.get_current_year() - 5 }}
-    and matele.res != ''
+    and promat.rn = 1
+where matfpfga.annee >= {{ core_dashboards_store.get_current_year() - 5 }}
