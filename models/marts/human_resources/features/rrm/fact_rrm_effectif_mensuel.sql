@@ -126,9 +126,9 @@ EN_EMPLOI AS (
 SELECT
     E.fin_mois,
     E.matr,
-    jg.job_group_category AS cat_emp,
-    jg.job_group + ' - ' + jg.job_group_description AS corp_empl,
-    wp.workplace_name AS lieu_trav,
+    -- Codes seulement : libellés et catégorie dans les dimensions du core
+    E.ce AS corp_empl,
+    E.lt AS lieu_trav,
     T.tranche AS anciennete_tranche
 
 FROM EN_EMPLOI AS E
@@ -147,11 +147,5 @@ CROSS APPLY (
 INNER JOIN {{ ref("dim_rrm_tranche_duree") }} AS T
     ON A.anciennete_mois >= T.mois_min
     AND (T.mois_max IS NULL OR A.anciennete_mois < T.mois_max)
-
-LEFT JOIN {{ ref("dim_mapper_job_group") }} AS jg
-    ON E.ce = jg.job_group
-
-LEFT JOIN {{ ref("dim_mapper_workplace") }} AS wp
-    ON E.lt = wp.workplace
 
 WHERE E.rang = 1

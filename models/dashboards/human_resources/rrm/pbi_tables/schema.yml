@@ -5,56 +5,25 @@ models:
   - name: rrm_report_employe
     description: >
       Dimension Employé(e) : une ligne par employé du RRM avec Nom complet
-      (recherche de la liste nominative) et statut_emploi (Actif, Inactif,
-      Démission), qui donne l'icône de rrm_report_periode_emplois, ainsi que
-      l'ancienneté au CSS et l'expérience dans la catégorie actuelle (ou
-      dernière pour un départ), calculées à aujourd'hui ou au départ.
+      (segment Employé(e)), statut_emploi (Actif, Inactif, Démission), qui
+      donne l'icône de rrm_report_employe_emplois, et dernier_evenement
+      (segment Dernier événement).
     columns:
       - name: matr
         tests:
           - unique
           - not_null
-      - name: anciennete_tranche
-        description: >
-          Tranche d'ancienneté au CSS (premier DATE_ENG à aujourd'hui, ou à la
-          fin de la dernière période pour un Inactif / une Démission).
-        tests:
-          - not_null
-      - name: experience_tranche
-        description: >
-          Tranche d'expérience dans la catégorie actuelle (premier chiffre du
-          corps d'emploi), depuis l'entrée dans la catégorie, interruptions
-          exclues.
-        tests:
-          - not_null
       - name: dernier_evenement
         description: >
-          Événement le plus récent (Embauche, Mouvement vertical, Départ) ;
+          Événement le plus récent (Embauche, Mouvement, Départ) ;
           un départ est toujours retenu comme dernier événement.
         tests:
           - not_null
           - accepted_values:
               values:
                 - Embauche
-                - Mouvement vertical
+                - Mouvement
                 - Départ
-      - name: depuis_evenement_tranche
-        description: >
-          Tranche du temps écoulé entre dernier_evenement et aujourd'hui.
-        tests:
-          - not_null
-
-  - name: rrm_report_experience_categorie
-    description: >
-      Une ligne par employé et catégorie d'emploi : tranche d'expérience dans
-      la catégorie, tranche d'ancienneté au CSS, date d'entrée dans la
-      catégorie, est_categorie_actuelle et issue exclusive (en_cours, depart,
-      sortie_autre_cat). Source de rrm_report_employe.
-    tests:
-      - core_dashboards_store.resolution:
-          combination_of_columns:
-            - matr
-            - cat_empl
 
   - name: rrm_report_periode
     description: >
@@ -73,19 +42,47 @@ models:
     description: >
       Indicateurs de période calculés d'avance (page Mouvements du personnel) :
       une ligne par période x employé x type_ligne (Effectif initial,
-      Effectif final, Embauche, Départ, Mouvement vertical), avec les
-      attributs à la date de la ligne. Colonnes additives pour Power BI
-      (SUM) : effectif_initial, effectif_final, effectif_moyen, embauche,
-      depart, mouvement, retenu, depart_annualise, mouvement_annualise.
+      Effectif final, Embauche, Départ, mouvement, Autre sortie,
+      Autre entrée, Changement interne), avec les attributs à la date de la
+      ligne. Colonnes additives pour Power BI (SUM) : effectif_initial,
+      effectif_final, effectif_moyen, embauche, depart, mouvement, retenu,
+      autre_sortie, autre_entree, variation_interne, depart_annualise,
+      mouvement_annualise. Balance sous tout filtre : initial + embauche
+      - depart - autre_sortie + autre_entree + variation_interne = final.
     columns:
+      - name: cle_periode_matr
+        description: >
+          Clé BIGINT période x employé (macro rrm_cle_periode_matr), reliée à
+          rrm_report_periode_employe ; Power BI passe par elle pour filtrer
+          par employé (matr n'est pas importé).
+        tests:
+          - not_null
+          - relationships:
+              to: ref('rrm_report_periode_employe')
+              field: cle_periode_matr
       - name: periode
         tests:
           - not_null
       - name: retenu
         description: >
-          Effectif initial seulement : 1 si aucun départ du CSS pendant la
-          période (même règle que les départs ; peu importe la catégorie,
-          l'unité ou le statut régulier à la fin).
+          Effectif initial seulement : 1 si aucun départ compté dans la
+          carte Départs pour la période (peu importe la catégorie, l'unité
+          ou le statut régulier à la fin). Initial - départs parmi
+          l'effectif initial = retenus.
+      - name: autre_sortie
+        description: >
+          Retenu absent de l'effectif final : encore un emploi actif, sans
+          paie régulière (« Inactif »), ce n'est pas un départ.
+      - name: autre_entree
+        description: >
+          Présent dans l'effectif final sans être retenu ni embauché pendant
+          la période (retour de congé, reprise de paie régulière, retour
+          après départ sans nouvelle embauche).
+      - name: variation_interne
+        description: >
+          Changement de corps, d'unité ou de tranche d'ancienneté entre le
+          début, les événements et la fin (+/-). Somme nulle par employé ;
+          fait balancer les cartes quand un segment est actif.
 
   - name: rrm_report_periode_mensuel
     description: >
@@ -93,47 +90,22 @@ models:
       par période x mois x employé x type_ligne. effectif_moyen vaut 0,5 pour
       l'effectif du mois et 0,5 pour l'effectif du mois précédent :
       SUM(effectif_moyen) = (effectif du mois + effectif du mois précédent) / 2.
-
-  - name: rrm_report_periode_emplois
-    description: >
-      Liste nominative par période : une ligne par période x matricule x
-      emploi lié à la période, résumé à la fin de la période (situation,
-      début, fin, corps, lieu, statut d'engagement, ETAT, % du poste,
-      heures / semaine). employe = icône de statut au CSS + nom + matricule.
-    tests:
-      - core_dashboards_store.resolution:
-          combination_of_columns:
-            - periode
-            - matr
-            - ref_empl
-
-  - name: rrm_report_pont_effectif
-    description: >
-      Pont de l'effectif (graphique en cascade, page Mouvements du personnel) :
-      une ligne par période x employé x étape, avec variation +1 / -1 et les
-      attributs de la photo concernée. SUM(variation) = effectif final sous
-      tout filtre Catégorie / Corps / Unité / Tranche. Étapes : Effectif
-      initial, Embauches, Retours et autres entrées, Départs du CSS, Autres
-      sorties, Changements de catégorie, Autres changements.
     columns:
-      - name: periode
+      - name: cle_periode_matr
+        description: >
+          Clé BIGINT période x employé (macro rrm_cle_periode_matr), reliée à
+          rrm_report_periode_employe ; Power BI passe par elle pour filtrer
+          par employé (matr n'est pas importé).
         tests:
           - not_null
-      - name: etape
-        tests:
-          - not_null
-    tests:
-      - core_dashboards_store.resolution:
-          combination_of_columns:
-            - periode
-            - matr
-            - etape_ordre
-            - variation
+          - relationships:
+              to: ref('rrm_report_periode_employe')
+              field: cle_periode_matr
 
   - name: rrm_report_cohorte_embauche
     description: >
       Cohortes d'embauche (page Intégration des nouveaux employés) : une ligne
-      par embauche x mois depuis l'embauche (0 à 36, mois écoulés seulement).
+      par embauche x mois depuis l'embauche (0 à 60, mois écoulés seulement).
       present = encore en emploi régulier au CSS à la fin du mois.
       Taux de survie = SUM(present) / SUM(observe).
     tests:
@@ -142,14 +114,54 @@ models:
             - matr
             - mois_depuis_embauche
 
-  - name: rrm_report_pont_depuis_evenement
+  - name: rrm_report_employe_emplois
     description: >
-      Pont du segment « Depuis l'événement » en cumul : une ligne par
-      employé x tranche atteinte (depuis au moins X). Relié à
-      rrm_report_employe (matr), filtrage dans les deux sens.
+      Liste nominative (page Mouvement des employés) : tous les emplois,
+      actuels et passés, de chaque employé, résumés à aujourd'hui. Aucune
+      période : les segments choisissent les personnes par matricule (mesure
+      Filtre liste nominative). Relié à rrm_report_employe (matr).
+    tests:
+      - core_dashboards_store.resolution:
+          combination_of_columns:
+            - matr
+            - ref_empl
+
+  - name: rrm_report_periode_employe
+    description: >
+      Dernier événement de chaque employé pendant la période (segment
+      « Dernier événement » et colonnes de la liste nominative) : une ligne
+      par période x employé de rrm_report_periode_faits ou
+      rrm_report_periode_mensuel. Relié aux deux par cle_periode_matr
+      (BIGINT, un à plusieurs) et à rrm_report_employe par matr : les deux
+      tables de faits passent par lui pour être filtrées par employé.
+    columns:
+      - name: cle_periode_matr
+        tests:
+          - unique
+          - not_null
+      - name: dernier_evenement_periode
+        description: >
+          Dernier événement compté dans les cartes de la période (un départ
+          l'emporte toujours), ou « - » (aucun événement pendant la période).
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Embauche', 'Mouvement', 'Départ', '-']
+
+  - name: rrm_report_pont_annee_embauche
+    description: >
+      Pont du segment « Embauchés depuis » en cumul : une ligne par embauche x
+      année scolaire de début du cumul (embauches de cette année et des
+      suivantes). Relié à rrm_report_cohorte_embauche (matr), plusieurs à
+      plusieurs, filtrage du pont vers la cohorte seulement.
+    tests:
+      - core_dashboards_store.resolution:
+          combination_of_columns:
+            - matr
+            - embauche_depuis
     columns:
       - name: matr
-      - name: depuis_evenement_min
-        description: Libellé « X et + » de la tranche atteinte.
-      - name: depuis_evenement_min_ordre
-        description: Ordre de tri du libellé.
+      - name: embauche_depuis
+        description: Libellé « Depuis AAAA-AAAA ».
+      - name: embauche_depuis_ordre
+        description: Ordre de tri du libellé (première année de l'année scolaire).

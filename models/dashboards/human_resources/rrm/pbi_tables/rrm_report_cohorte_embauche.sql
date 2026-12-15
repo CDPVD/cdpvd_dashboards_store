@@ -18,7 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 {{ config(alias="rrm_report_cohorte_embauche") }}
 
-{% set nb_mois_suivi = 36 %}
+{% set nb_mois_suivi = 60 %}
 
 /*
     Cohortes d'embauche du tableau de bord RRM (page Intégration des
@@ -41,7 +41,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
     Attributs à l'embauche : catégorie, corps, unité (filtres du rapport).
     annee_embauche : année scolaire (juillet à juin) du mois d'embauche.
-    est_jalon : 1 pour les mois 3, 6, 12, 24 et 36 (tableau des cohortes).
+    est_jalon : 1 pour les mois 3, 6, 12, 24, 36, 48 et 60 (tableau des cohortes).
 */
 
 WITH EM AS (
@@ -57,7 +57,6 @@ EMBAUCHES AS (
         EV.matr,
         EV.date_evenement AS date_embauche,
         EV.fin_mois AS fin_mois_embauche,
-        EV.cat_emp,
         EV.corp_empl,
         EV.lieu_trav
     FROM {{ ref("fact_rrm_evenements") }} AS EV
@@ -83,11 +82,10 @@ SELECT
             THEN CONCAT(YEAR(E.date_embauche), '-', YEAR(E.date_embauche) + 1)
         ELSE CONCAT(YEAR(E.date_embauche) - 1, '-', YEAR(E.date_embauche))
     END AS annee_embauche,
-    E.cat_emp,
     E.corp_empl,
     E.lieu_trav,
     N.mois AS mois_depuis_embauche,
-    CASE WHEN N.mois IN (3, 6, 12, 24, 36) THEN 1 ELSE 0 END AS est_jalon,
+    CASE WHEN N.mois IN (3, 6, 12, 24, 36, 48, 60) THEN 1 ELSE 0 END AS est_jalon,
     1 AS observe,
     CASE WHEN EM.matr IS NOT NULL THEN 1 ELSE 0 END AS present
 FROM EMBAUCHES AS E

@@ -19,8 +19,7 @@ models:
         description: >
           1 sur la période la plus récente du matricule (période courante
           d'abord, puis la plus récemment terminée), une seule par matr.
-          Utilisée par fact_rrm_evenements, rrm_report_employe et
-          rrm_report_experience_categorie.
+          Utilisée par fact_rrm_evenements et rrm_report_employe.
         tests:
           - not_null
           - accepted_values:
@@ -46,7 +45,7 @@ models:
 
   - name: fact_rrm_evenements
     description: >
-      Événements datés du personnel régulier (Embauche, Mouvement vertical,
+      Événements datés du personnel régulier (Embauche, mouvement,
       Départ), avec motif de départ (premier ETAT C sauf C10 après le dernier
       emploi actif), catégorie / corps / lieu et tranche d'ancienneté à la
       date de l'événement. Utilisée par les tables par période du RRM.
@@ -62,14 +61,14 @@ models:
           - accepted_values:
               values:
                 - Embauche
-                - Mouvement vertical
+                - Mouvement
                 - Départ
 
   - name: fact_rrm_emplois_historique
     description: >
       Tous les emplois pai_hemp des employés du RRM : une ligne par matricule x
       emploi x période aux mêmes caractéristiques. date_fin NULL si ouverte.
-      Utilisée par rrm_report_periode_emplois.
+      Utilisée par rrm_report_employe_emplois.
     config:
       tags:
         - rrm

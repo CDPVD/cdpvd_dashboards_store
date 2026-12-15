@@ -40,7 +40,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
     date_fin : NULL si la période est encore ouverte (2079-06-06 dans la paie).
 
-    Utilisée par rrm_report_periode_emplois.
+    Utilisée par rrm_report_employe_emplois.
 */
 
 WITH HEMP AS (
@@ -131,10 +131,9 @@ SELECT
     P.ref_empl,
     P.date_debut,
     CASE WHEN P.date_fin >= '2079-01-01' THEN NULL ELSE P.date_fin END AS date_fin,
-    jg.job_group_category AS cat_emp,
-    -- Code seul quand la description est absente
-    COALESCE(P.corp_empl + ' - ' + jg.job_group_description, P.corp_empl) AS corp_empl,
-    COALESCE(wp.workplace_name, P.lieu_trav) AS lieu_trav,
+    -- Codes seulement : libellés dans les dimensions du core
+    P.corp_empl,
+    P.lieu_trav,
     COALESCE(P.stat_eng + ' - ' + NULLIF(LTRIM(RTRIM(se.descr)), ''), P.stat_eng) AS stat_eng,
     COALESCE(P.etat + ' - ' + NULLIF(LTRIM(RTRIM(te.descr)), ''), P.etat) AS etat,
     P.pourc_post,
@@ -148,12 +147,6 @@ SELECT
     ) AS ordre
 
 FROM PERIODES AS P
-
-LEFT JOIN {{ ref("dim_mapper_job_group") }} AS jg
-    ON P.corp_empl = jg.job_group
-
-LEFT JOIN {{ ref("dim_mapper_workplace") }} AS wp
-    ON P.lieu_trav = wp.workplace
 
 LEFT JOIN {{ ref("stat_eng") }} AS se
     ON P.stat_eng = se.stat_eng

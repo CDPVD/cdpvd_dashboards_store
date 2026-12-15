@@ -34,9 +34,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
     Types d'événement (type_evenement) :
       - Embauche           : début de la première période régulière du matricule
-      - Mouvement vertical : entrée dans une nouvelle catégorie, après une
-                             période dans une autre catégorie (même règle que
-                             rrm_report_experience_categorie.mouvement_vertical)
+      - mouvement : entrée dans une nouvelle catégorie, après une
+                             période dans une autre catégorie
       - Départ             : départ du CSS (statut Démission de
                              fact_rrm_retention : plus aucun emploi actif),
                              daté de la fin du dernier emploi actif
@@ -88,10 +87,10 @@ EVENEMENTS AS (
 
     UNION ALL
 
-    -- Mouvement vertical : première période d'une catégorie autre que la première
+    -- mouvement : première période d'une catégorie autre que la première
     SELECT
         P.matr, P.ce, P.lt,
-        'Mouvement vertical',
+        'Mouvement',
         P.date_debut
     FROM PERIODES AS P
     WHERE P.rang_ancien_cat = 1
@@ -148,9 +147,9 @@ SELECT
     LTRIM(RTRIM(TE.descr)) AS motif_depart,
     E.date_evenement,
     EOMONTH(E.date_evenement) AS fin_mois,
-    jg.job_group_category AS cat_emp,
-    jg.job_group + ' - ' + jg.job_group_description AS corp_empl,
-    wp.workplace_name AS lieu_trav,
+    -- Codes seulement : libellés et catégorie dans les dimensions du core
+    E.ce AS corp_empl,
+    E.lt AS lieu_trav,
     -- Ancienneté au CSS à la date de l'événement
     T.tranche AS anciennete_tranche
 
@@ -178,9 +177,3 @@ LEFT JOIN MOTIFS AS MOT
 
 LEFT JOIN {{ ref("i_pai_tab_etat_empl") }} AS TE
     ON MOT.motif_depart_code = TE.etat_empl
-
-LEFT JOIN {{ ref("dim_mapper_job_group") }} AS jg
-    ON E.ce = jg.job_group
-
-LEFT JOIN {{ ref("dim_mapper_workplace") }} AS wp
-    ON E.lt = wp.workplace

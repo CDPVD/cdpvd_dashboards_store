@@ -28,7 +28,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                            effectif_moyen = 0,5).
       - Effectif mois précédent : en emploi à la fin du mois précédent
                            (effectif_moyen = 0,5, attributs du mois précédent).
-      - Embauche / Départ / Mouvement vertical : événements du mois.
+      - Embauche / Départ / mouvement : événements du mois, avec
+                           la même règle que rrm_report_periode_faits (la somme
+                           des mois égale les cartes de la période) : un départ
+                           compte si l'employé était dans l'effectif initial de
+                           la période ou y a été embauché ; une embauche compte
+                           s'il est dans l'effectif final ou est parti pendant
+                           la période.
 
     Colonnes additives (Power BI : SUM) : effectif, effectif_moyen
     (= (effectif du mois + effectif du mois précédent) / 2), embauche,
@@ -44,13 +50,39 @@ EM AS (
     SELECT * FROM {{ ref("fact_rrm_effectif_mensuel") }}
 ),
 
+-- Événements de la période (fin_mois dans ]date_debut, date_fin])
+EV_P AS (
+    SELECT P.[Période] AS periode, EV.*
+    FROM P
+    INNER JOIN {{ ref("fact_rrm_evenements") }} AS EV
+        ON EV.fin_mois > P.date_debut
+        AND EV.fin_mois <= P.date_fin
+),
+
+INITIAUX AS (
+    SELECT DISTINCT P.[Période] AS periode, EM.matr
+    FROM P INNER JOIN EM ON EM.fin_mois = P.date_debut
+),
+
+FINAUX AS (
+    SELECT DISTINCT P.[Période] AS periode, EM.matr
+    FROM P INNER JOIN EM ON EM.fin_mois = P.date_fin
+),
+
+EMBAUCHES_P AS (
+    SELECT DISTINCT periode, matr FROM EV_P WHERE type_evenement = 'Embauche'
+),
+
+DEPARTS_P AS (
+    SELECT DISTINCT periode, matr FROM EV_P WHERE type_evenement = 'Départ'
+),
+
 LIGNES AS (
     SELECT
         P.[Période] AS periode,
         EM.fin_mois,
         EM.matr,
         'Effectif' AS type_ligne,
-        EM.cat_emp,
         EM.corp_empl,
         EM.lieu_trav,
         EM.anciennete_tranche,
@@ -71,7 +103,6 @@ LIGNES AS (
         EOMONTH(EM.fin_mois, 1),
         EM.matr,
         'Effectif mois précédent',
-        EM.cat_emp,
         EM.corp_empl,
         EM.lieu_trav,
         EM.anciennete_tranche,
@@ -86,11 +117,10 @@ LIGNES AS (
     UNION ALL
 
     SELECT
-        P.[Période],
+        EV.periode,
         EV.fin_mois,
         EV.matr,
         EV.type_evenement,
-        EV.cat_emp,
         EV.corp_empl,
         EV.lieu_trav,
         EV.anciennete_tranche,
@@ -98,12 +128,18 @@ LIGNES AS (
         CAST(0 AS FLOAT),
         CASE WHEN EV.type_evenement = 'Embauche' THEN 1 ELSE 0 END,
         CASE WHEN EV.type_evenement = 'Départ' THEN 1 ELSE 0 END,
-        CASE WHEN EV.type_evenement = 'Mouvement vertical' THEN 1 ELSE 0 END
-    FROM P
-    INNER JOIN {{ ref("fact_rrm_evenements") }} AS EV
-        ON EV.fin_mois > P.date_debut
-        AND EV.fin_mois <= P.date_fin
+        CASE WHEN EV.type_evenement = 'Mouvement' THEN 1 ELSE 0 END
+    FROM EV_P AS EV
+    LEFT JOIN INITIAUX AS I ON I.periode = EV.periode AND I.matr = EV.matr
+    LEFT JOIN FINAUX AS F ON F.periode = EV.periode AND F.matr = EV.matr
+    LEFT JOIN EMBAUCHES_P AS EB ON EB.periode = EV.periode AND EB.matr = EV.matr
+    LEFT JOIN DEPARTS_P AS DP ON DP.periode = EV.periode AND DP.matr = EV.matr
+    WHERE EV.type_evenement = 'Mouvement'
+       OR (EV.type_evenement = 'Départ' AND (I.matr IS NOT NULL OR EB.matr IS NOT NULL))
+       OR (EV.type_evenement = 'Embauche' AND (F.matr IS NOT NULL OR DP.matr IS NOT NULL))
 )
 
-SELECT *
+SELECT
+    {{ rrm_cle_periode_matr("periode", "matr") }} AS cle_periode_matr,
+    *
 FROM LIGNES

@@ -167,8 +167,7 @@ SELECT
     IND.est_derniere_periode,
     -- Période la plus récente du matricule (une seule par matr) : période
     -- courante d'abord, puis la plus récemment terminée. Référence unique
-    -- de fact_rrm_evenements, rrm_report_employe et
-    -- rrm_report_experience_categorie.
+    -- de fact_rrm_evenements et rrm_report_employe.
     CASE
         WHEN ROW_NUMBER() OVER (
             PARTITION BY IND.matr
