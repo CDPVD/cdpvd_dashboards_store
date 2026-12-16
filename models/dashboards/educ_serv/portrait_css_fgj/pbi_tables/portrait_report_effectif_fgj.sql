@@ -74,6 +74,10 @@ select
     concat(prenom, ' ', nom) as prenom_nom,
     date_naissance,
     localisation_naissance,
+    immigration,
+    temps_partiel_plein,
+    ratio_temps_partiel_plein,
+    nb_heures_fg,
     code_lieu_naiss_ele_n,
     case
         when code_lieu_naiss_ele_n is null

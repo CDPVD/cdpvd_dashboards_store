@@ -31,6 +31,7 @@ select
     plan_interv_ehdaa,
     difficulte,
     age_30_sept,
+    nb_heures_fg,
     categ_prog_part,
     type_prog_part,
     regrp_ehdaa,
@@ -38,5 +39,6 @@ select
     type_parcours,
     date_deb as date_debut,
     date_depart,
+    bat,
     grille
 from {{ var("database_gpi") }}.dbo.gpm_e_dan

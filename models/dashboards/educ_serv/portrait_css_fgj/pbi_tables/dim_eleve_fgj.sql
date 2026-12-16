@@ -40,10 +40,40 @@ select
         when max(code_lieu_naiss_ele_n) = 16
         then 'Québec'
         when max(code_lieu_naiss_ele_n) <> 16 and max(code_lieu_naiss_ele_n) < 50
-        then 'Canada Hors Québec'
+        then 'Canada hors Québec'
         else 'Hors Canada'
     end as localisation_naissance,
+    case
+        when max(code_lieu_naiss_ele_n) >= 50
+        then 'Immigration 1ere génération'
+        when
+            max(code_lieu_naiss_ele_n) < 50
+            and (
+                (
+                    max(code_lieu_naiss_pere_n) >= 50
+                    and max(code_lieu_naiss_pere_n) != 999
+                )
+                or (
+                    max(code_lieu_naiss_mere_n) >= 50
+                    and max(code_lieu_naiss_mere_n) != 999
+                )
+            )
+        then 'Immigration 2e génération'
+        else '-'
+    end as immigration,
+    max(code_lieu_naiss_pere_n) as code_lieu_naiss_pere_n,
+    max(code_lieu_naiss_mere_n) as code_lieu_naiss_mere_n,
     max(wltc.cf_descr_abreg) as desc_code_lieu_naiss_ele_n,
+    case
+        when max(wltcp.cf_descr_abreg) is null
+        then '-'
+        else concat(max(code_lieu_naiss_pere_n), ' - ', max(wltcp.cf_descr_abreg))
+    end as desc_code_lieu_naiss_pere_n,
+    case
+        when max(wltcm.cf_descr_abreg) is null
+        then '-'
+        else concat(max(code_lieu_naiss_mere_n), ' - ', max(wltcm.cf_descr_abreg))
+    end as desc_code_lieu_naiss_mere_n,
     max(lieu_naiss) as lieu_naiss,
     max(langue_mater) as langue_mater,
     max(langue_maison) as langue_maison,
@@ -75,6 +105,14 @@ left join
     {{ ref("i_wl_descr") }} wltc
     on wltc.code = el.code_lieu_naiss_ele_n
     and wltc.nom_table = 'CODE_LIEU_NAISS_ARIANE'
+left join
+    {{ ref("i_wl_descr") }} wltcp
+    on wltcp.code = el.code_lieu_naiss_pere_n
+    and wltcp.nom_table = 'CODE_LIEU_NAISS_ARIANE'
+left join
+    {{ ref("i_wl_descr") }} wltcm
+    on wltcm.code = el.code_lieu_naiss_mere_n
+    and wltcm.nom_table = 'CODE_LIEU_NAISS_ARIANE'
 left join
     {{ ref("i_gpm_e_adr") }} as adr
     on spi.fiche = adr.fiche

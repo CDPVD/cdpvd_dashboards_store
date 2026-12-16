@@ -38,6 +38,7 @@ with
             nom_prenom_fiche,
             date_naissance,
             localisation_naissance,
+            immigration,
             code_lieu_naiss_ele_n,
             desc_code_lieu_naiss_ele_n,
             lieu_naiss,
@@ -67,6 +68,7 @@ with
             dist,
             nom_ecole,
             ordre_ens,
+            nb_heures_fg,
             classe,
             class,
             cycle_ref,
@@ -127,6 +129,17 @@ select
     dist,
     nom_ecole,
     ordre_ens,
+    nb_heures_fg,
+    case
+        when ordre_ens = 4 and nb_heures_fg < 900
+        then 'Temps partiel'
+        when ordre_ens = 4 and nb_heures_fg >= 900
+        then 'Temps plein'
+        else '-'
+    end as temps_partiel_plein,
+    case
+        when ordre_ens = 4 then round(nb_heures_fg / 900.0, 2) else null
+    end as ratio_temps_partiel_plein,
     classe,
     class,
     cycle_ref,
@@ -183,6 +196,7 @@ select
     nom_prenom_fiche,
     date_naissance,
     localisation_naissance,
+    immigration,
     code_lieu_naiss_ele_n,
     desc_code_lieu_naiss_ele_n,
     lieu_naiss,

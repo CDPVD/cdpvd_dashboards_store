@@ -43,6 +43,7 @@ with
             dan.difficulte,
             dan.age_30_sept,
             dan.type_parcours,
+            dan.nb_heures_fg,
             dan.categ_prog_part as categorie_programme_particulier,
             dan.type_prog_part as type_programme_particulier,
             mes.type_mesure,
@@ -202,6 +203,7 @@ select
         then 1
         else 0
     end as is_doubleur,
+    nb_heures_fg,
     age_30_sept,
     type_parcours,
     type_programme_particulier,
