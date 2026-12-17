@@ -52,7 +52,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             ni embauché (retour). Attributs de l'effectif initial (sortie)
             ou final (entrée).
       - Changement interne : écart restant au grain employé x corps x unité x
-            tranche d'ancienneté (attributs différents entre le début, les
+            tranche d'ancienneté x tranche d'expérience (attributs différents entre le début, les
             événements et la fin). Somme nulle par employé ; fait balancer
             les cartes quand un segment Corps / Unité / Tranche est actif.
 
@@ -60,7 +60,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
       effectif_initial, effectif_final, effectif_moyen (= (initial + final) / 2),
       embauche, depart, mouvement, retenu, autre_sortie, autre_entree,
       variation_interne (+/-),
+      est_effectif_initial (0/1, non additive : filtre des mesures),
       depart_annualise / mouvement_annualise (x 12 / nb_mois).
+      depart_effectif_initial + depart_apres_embauche = depart ;
+      autre_sortie_effectif_initial (sans paie régulière parmi l'effectif initial).
     Taux de roulement = SUM(depart_annualise) / SUM(effectif_moyen), etc.
     Balance (tous filtres) : SUM(effectif_initial) + SUM(embauche)
       - SUM(depart) - SUM(autre_sortie) + SUM(autre_entree)
@@ -119,7 +122,7 @@ LIGNES AS (
         'Effectif initial' AS type_ligne,
         EM.corp_empl,
         EM.lieu_trav,
-        EM.anciennete_tranche,
+        EM.anciennete_tranche, EM.experience_tranche,
         1 AS effectif_initial,
         0 AS effectif_final,
         0 AS embauche,
@@ -147,7 +150,7 @@ LIGNES AS (
         'Effectif final',
         EM.corp_empl,
         EM.lieu_trav,
-        EM.anciennete_tranche,
+        EM.anciennete_tranche, EM.experience_tranche,
         0, 1, 0, 0, 0, 0, 0, 0, 0,
         NULL,
         NULL,
@@ -168,7 +171,7 @@ LIGNES AS (
         EV.type_evenement,
         EV.corp_empl,
         EV.lieu_trav,
-        EV.anciennete_tranche,
+        EV.anciennete_tranche, EV.experience_tranche,
         0, 0,
         CASE WHEN EV.type_evenement = 'Embauche' THEN 1 ELSE 0 END,
         CASE WHEN EV.type_evenement = 'Départ' THEN 1 ELSE 0 END,
@@ -201,10 +204,13 @@ ECART_MATR AS (
 ),
 
 AUTRES AS (
-    -- Autre sortie : attributs de l'effectif initial
+    -- Autre sortie : attributs de l'effectif initial ; pour une personne
+    -- embauchée pendant la période puis sortie sans départ (absente de
+    -- l'effectif initial), attributs de l'embauche. Sans ce repli, la
+    -- sortie était perdue et réapparaissait en « changement interne ».
     SELECT
         E.periode, E.matr, 'Autre sortie' AS type_ligne,
-        L.corp_empl, L.lieu_trav, L.anciennete_tranche,
+        L.corp_empl, L.lieu_trav, L.anciennete_tranche, L.experience_tranche,
         0 AS effectif_initial, 0 AS effectif_final, 0 AS embauche,
         0 AS depart, 0 AS mouvement, 0 AS retenu,
         -E.ecart AS autre_sortie, 0 AS autre_entree, 0 AS variation_interne,
@@ -212,9 +218,13 @@ AUTRES AS (
         CAST(NULL AS NVARCHAR(200)) AS motif_depart,
         E.facteur_annualisation
     FROM ECART_MATR AS E
-    INNER JOIN LIGNES AS L
-        ON L.periode = E.periode AND L.matr = E.matr
-        AND L.type_ligne = 'Effectif initial'
+    CROSS APPLY (
+        SELECT TOP 1 L0.corp_empl, L0.lieu_trav, L0.anciennete_tranche, L0.experience_tranche
+        FROM LIGNES AS L0
+        WHERE L0.periode = E.periode AND L0.matr = E.matr
+          AND L0.type_ligne IN ('Effectif initial', 'Embauche')
+        ORDER BY CASE WHEN L0.type_ligne = 'Effectif initial' THEN 0 ELSE 1 END
+    ) AS L
     WHERE E.ecart < 0
 
     UNION ALL
@@ -222,7 +232,7 @@ AUTRES AS (
     -- Autre entrée : attributs de l'effectif final
     SELECT
         E.periode, E.matr, 'Autre entrée',
-        L.corp_empl, L.lieu_trav, L.anciennete_tranche,
+        L.corp_empl, L.lieu_trav, L.anciennete_tranche, L.experience_tranche,
         0, 0, 0, 0, 0, 0,
         0, E.ecart, 0,
         NULL, NULL,
@@ -238,7 +248,7 @@ AUTRES AS (
 INTERNES AS (
     SELECT
         periode, matr, 'Changement interne' AS type_ligne,
-        corp_empl, lieu_trav, anciennete_tranche,
+        corp_empl, lieu_trav, anciennete_tranche, experience_tranche,
         0 AS effectif_initial, 0 AS effectif_final, 0 AS embauche,
         0 AS depart, 0 AS mouvement, 0 AS retenu,
         0 AS autre_sortie, 0 AS autre_entree,
@@ -248,17 +258,17 @@ INTERNES AS (
         CAST(NULL AS NVARCHAR(200)) AS motif_depart,
         MAX(facteur_annualisation) AS facteur_annualisation
     FROM (
-        SELECT periode, matr, corp_empl, lieu_trav, anciennete_tranche,
+        SELECT periode, matr, corp_empl, lieu_trav, anciennete_tranche, experience_tranche,
             effectif_initial, effectif_final, embauche, depart,
             autre_sortie, autre_entree, facteur_annualisation
         FROM LIGNES
         UNION ALL
-        SELECT periode, matr, corp_empl, lieu_trav, anciennete_tranche,
+        SELECT periode, matr, corp_empl, lieu_trav, anciennete_tranche, experience_tranche,
             effectif_initial, effectif_final, embauche, depart,
             autre_sortie, autre_entree, facteur_annualisation
         FROM AUTRES
     ) AS T
-    GROUP BY periode, matr, corp_empl, lieu_trav, anciennete_tranche
+    GROUP BY periode, matr, corp_empl, lieu_trav, anciennete_tranche, experience_tranche
     HAVING SUM(effectif_final) - SUM(effectif_initial) - SUM(embauche) + SUM(depart)
             + SUM(autre_sortie) - SUM(autre_entree) <> 0
 ),
@@ -272,13 +282,13 @@ TOUTES AS (
 )
 
 SELECT
-    {{ rrm_cle_periode_matr("periode", "matr") }} AS cle_periode_matr,
-    periode,
-    matr,
+    {{ rrm_cle_periode_matr("T.periode", "T.matr") }} AS cle_periode_matr,
+    T.periode,
+    T.matr,
     type_ligne,
     corp_empl,
     lieu_trav,
-    anciennete_tranche,
+    anciennete_tranche, experience_tranche,
     effectif_initial,
     effectif_final,
     CAST((effectif_initial + effectif_final) / 2.0 AS FLOAT) AS effectif_moyen,
@@ -292,5 +302,18 @@ SELECT
     CAST(depart * facteur_annualisation AS FLOAT) AS depart_annualise,
     CAST(mouvement * facteur_annualisation AS FLOAT) AS mouvement_annualise,
     motif_depart_code,
-    motif_depart
-FROM TOUTES
+    motif_depart,
+    -- 1 si l'employé est dans l'effectif initial de la période (sur toutes
+    -- ses lignes) : sépare les « départs » de l'effectif initial des
+    -- « embauchés partis », et les sans paie régulière retenus
+    CASE WHEN I.matr IS NOT NULL THEN 1 ELSE 0 END AS est_effectif_initial,
+    -- Sous-totaux additifs (remplacent les CALCULATE sur est_effectif_initial
+    -- des mesures descriptives) : départs de l'effectif initial / départs
+    -- après une embauche de la période / sans paie régulière de l'effectif initial
+    CASE WHEN I.matr IS NOT NULL THEN depart ELSE 0 END AS depart_effectif_initial,
+    CASE WHEN I.matr IS NULL THEN depart ELSE 0 END AS depart_apres_embauche,
+    CASE WHEN I.matr IS NOT NULL THEN autre_sortie ELSE 0 END AS autre_sortie_effectif_initial
+FROM TOUTES AS T
+LEFT JOIN INITIAUX AS I
+    ON I.periode = T.periode
+    AND I.matr = T.matr

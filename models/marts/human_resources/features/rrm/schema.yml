@@ -7,8 +7,7 @@ models:
       Ancienneté et rétention par tranche de durée d'emploi : une ligne par
       période d'emploi continue (matricule / catégorie), avec statut_emploi
       (Actif, Inactif, Démission), indicateurs et tranche de durée
-      (duree_emploi_mois_complets). Lecture « entonnoir » sur
-      est_derniere_periode = 1.
+      (duree_emploi_mois_complets).
     config:
       tags:
         - rrm
@@ -30,7 +29,8 @@ models:
     description: >
       Effectif régulier en fin de mois (120 derniers mois + mois courant) :
       une ligne par mois x employé en emploi, avec catégorie / corps / lieu et
-      tranche d'ancienneté au CSS à la date de la photo. Utilisée par les tables par
+      tranche d'ancienneté au CSS et tranche d'expérience dans la catégorie
+      à la date de la photo. Utilisée par les tables par
       période du RRM.
     config:
       tags:
@@ -47,8 +47,8 @@ models:
     description: >
       Événements datés du personnel régulier (Embauche, mouvement,
       Départ), avec motif de départ (premier ETAT C sauf C10 après le dernier
-      emploi actif), catégorie / corps / lieu et tranche d'ancienneté à la
-      date de l'événement. Utilisée par les tables par période du RRM.
+      emploi actif), catégorie / corps / lieu, tranche d'ancienneté et
+      tranche d'expérience dans la catégorie à la date de l'événement. Utilisée par les tables par période du RRM.
     config:
       tags:
         - rrm

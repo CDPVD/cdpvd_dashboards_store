@@ -2,19 +2,22 @@
 
 /*
     Paramètres du RRM (une seule ligne), partagés par les modèles de rétention.
+    Valeurs : variables dashboards.rrm du dbt_project.yml du projet cssXX.
 
     Matérialisé en vue : la date du jour est évaluée au moment où
     fact_rrm_retention est construite, et non figée à la construction
     de ce modèle.
 */
 
+{%- set date_reference = rrm_var("date_reference", none) %}
+
 SELECT
-    -- Pour rejouer une date passée : CAST('2026-06-30' AS DATE)
+    -- Variable dashboards.rrm.date_reference (dbt_project.yml) : rejouer une date passée
+    {% if date_reference -%}
+    CAST('{{ date_reference }}' AS DATE) AS aujourdhui,
+    {%- else -%}
     CAST(GETDATE() AS DATE) AS aujourdhui,
-    -- Sans fin de service et dernier paiement il y a X jours ou plus = inactif
-    -- (statut_emploi de fact_rrm_retention)
-    14 AS seuil_inactivite_jours,
-    -- Entonnoir : actifs d'aujourd'hui + démissions des X derniers mois
-    120 AS fenetre_observation_mois,
-    -- rrm_report_entonnoir_categorie : première année scolaire d'entrée dans la catégorie retenue
-    2015 AS annee_cohorte_min
+    {%- endif %}
+    -- Encore un emploi actif, mais dernier paiement régulier il y a X jours
+    -- ou plus = inactif (statut_emploi de fact_rrm_retention)
+    {{ rrm_var("seuil_inactivite_jours", 14) }} AS seuil_inactivite_jours

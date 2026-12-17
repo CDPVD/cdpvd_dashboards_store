@@ -17,7 +17,10 @@
 
     Étapes :
       1. Périodes de l'emploi principal régulier, postérieures à l'engagement,
-         + dernier paiement d'un emploi régulier de la même catégorie
+         + dernier paiement d'un emploi régulier de la même catégorie, versé
+         au plus tard tolerance_paiement_jours jours après la fin de la
+         période (variable dashboards.rrm.tolerance_paiement_jours : la
+         dernière paie arrive après la fin de l'emploi)
       2. Fin effective de chaque période : aujourd'hui si la période est
          ouverte (ou payée jusqu'à aujourd'hui), sinon le dernier paiement
 
@@ -58,7 +61,7 @@ WITH COLLECT_INFO AS (
           AND X.cat_empl = EMPL.cat_empl
           AND X.date_cheq >= HIS.VALID_FROM
           AND X.date_cheq <= DATEADD(
-                DAY, 14, COALESCE(HIS.VALID_UNTIL, P.aujourdhui)
+                DAY, {{ rrm_var("tolerance_paiement_jours", 14) }}, COALESCE(HIS.VALID_UNTIL, P.aujourdhui)
               )
     ) AS PMNT
     WHERE HIS.VALID_FROM IS NOT NULL

@@ -2,22 +2,18 @@
 
 /*
     Tranches de durée d'emploi, en mois complets : [mois_min, mois_max[
-    Source unique des tranches, utilisée par fact_rrm_retention et par
-    les tables Power BI du tableau de bord RRM.
+    (mois_max vide = sans limite). Lues dans la seed tranches_duree, propre
+    à chaque CSS (seeds/marts/human_ressources/tranches_duree.csv du projet
+    cssXX). Les tranches doivent se suivre sans trou ni chevauchement à
+    partir de 0 (test tests/rrm/rrm_tranches_duree_valides.sql) : une durée
+    hors tranche ferait disparaître l'employé de l'effectif.
+    Utilisée par fact_rrm_retention, fact_rrm_evenements et
+    fact_rrm_effectif_mensuel (tranches d'ancienneté et d'expérience).
 */
 
 SELECT
-    T.ordre,
-    T.tranche,
-    T.mois_min,
-    T.mois_max
-FROM (VALUES
-    (1, '0-3 mois',    0,  3),
-    (2, '3-5 mois',    3,  5),
-    (3, '5-12 mois',   5, 12),
-    (4, '1-2 ans',    12, 24),
-    (5, '2-3 ans',    24, 36),
-    (6, '3-4 ans',    36, 48),
-    (7, '4-5 ans',    48, 60),
-    (8, '5 ans et +', 60, NULL)
-) AS T (ordre, tranche, mois_min, mois_max)
+    ordre,
+    tranche,
+    mois_min,
+    mois_max
+FROM {{ ref("tranches_duree") }}

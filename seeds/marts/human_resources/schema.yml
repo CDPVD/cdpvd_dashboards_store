@@ -72,3 +72,113 @@ seeds:
       column_types:
         code: nvarchar(3)
         statut: nvarchar(64)
+
+  - name: corps_exclus
+    description: >
+      Corps d'emploi exclus de la règle « emploi actif » du RRM : un emploi
+      de ces corps (ex. 3201 Suppléant) ne garde pas une personne au CSS.
+      Une personne dont il ne reste que des emplois de ces corps est un
+      départ (motif : premier ETAT C après la fin de son dernier emploi actif
+      d'un autre corps). Les emplois restent visibles dans la liste nominative.
+      Utilisé par fact_rrm_retention, fact_rrm_evenements et
+      fact_rrm_effectif_mensuel.
+    config:
+      tags:
+        - human_resources
+        - rrm
+      schema: human_resources_seeds
+      column_types:
+        corp_empl: nvarchar(6)
+        descr: nvarchar(100)
+    columns:
+      - name: corp_empl
+        description: Code du corps d'emploi exclu (pai_hemp.corp_empl)
+        tests:
+          - not_null
+          - unique
+      - name: descr
+        description: Description du corps d'emploi
+
+  - name: periodes
+    description: >
+      Périodes du segment « Période » du tableau de bord RRM (onglets
+      Mouvement des employés, Liste nominative, Points chauds). Chaque
+      période est une fenêtre dans le passé, en mois complets, comptée à
+      partir du dernier mois disponible : [mois_min, mois_max[ mois avant
+      ce mois. Ex. 0-3 = les 3 derniers mois ; 12-24 = il y a 1 à 2 ans.
+      Les périodes peuvent se chevaucher (ex. une période 0-12 « Dernière
+      année » à côté de 0-3 et 3-5). mois_max ne peut dépasser la variable
+      dashboards.rrm.nb_mois_historique (ex. 120 : 10 ans d'historique de
+      l'effectif, fact_rrm_effectif_mensuel).
+      Les taux sont annualisés (x 12 / (mois_max - mois_min)). Le libellé
+      de la première période (« 0-3 mois » par défaut) est la sélection
+      par défaut du segment dans le rapport Power BI : si vous le changez,
+      choisissez de nouveau la période par défaut dans Power BI. Utilisé
+      par rrm_report_periode. Vérifié par tests/rrm/rrm_periodes_valides.sql.
+    config:
+      tags:
+        - human_resources
+        - rrm
+      schema: human_resources_seeds
+      column_types:
+        ordre: int
+        periode: nvarchar(50)
+        mois_min: int
+        mois_max: int
+    columns:
+      - name: ordre
+        description: Ordre d'affichage dans le segment (1 = en premier)
+        tests:
+          - not_null
+          - unique
+      - name: periode
+        description: Libellé affiché dans le segment (ex. « 0-3 mois »)
+        tests:
+          - not_null
+          - unique
+      - name: mois_min
+        description: Début de la fenêtre, en mois avant le dernier mois disponible (0 = ce mois)
+        tests:
+          - not_null
+      - name: mois_max
+        description: Fin de la fenêtre, en mois avant le dernier mois disponible ; plus grand que mois_min, au plus dashboards.rrm.nb_mois_historique
+        tests:
+          - not_null
+
+  - name: tranches_duree
+    description: >
+      Tranches de durée du tableau de bord RRM (segments et colonnes
+      « Tranche d'ancienneté » et « Tranche d'expérience »), en mois
+      complets : [mois_min, mois_max[. La dernière tranche n'a pas de
+      mois_max (laisser vide). Les tranches doivent se suivre à partir de 0,
+      sans trou ni chevauchement (mois_min d'une tranche = mois_max de la
+      précédente) : une durée hors tranche ferait disparaître l'employé de
+      l'effectif. Utilisée par dim_rrm_tranche_duree. Vérifié par
+      tests/rrm/rrm_tranches_duree_valides.sql.
+    config:
+      tags:
+        - human_resources
+        - rrm
+      schema: human_resources_seeds
+      column_types:
+        ordre: int
+        tranche: nvarchar(50)
+        mois_min: int
+        mois_max: int
+    columns:
+      - name: ordre
+        description: Ordre de tri (1 = durée la plus courte)
+        tests:
+          - not_null
+          - unique
+      - name: tranche
+        description: Libellé affiché (ex. « 1-2 ans »)
+        tests:
+          - not_null
+          - unique
+      - name: mois_min
+        description: Début de la tranche, en mois complets (inclus)
+        tests:
+          - not_null
+      - name: mois_max
+        description: Fin de la tranche, en mois complets (exclue) ; vide pour la dernière tranche

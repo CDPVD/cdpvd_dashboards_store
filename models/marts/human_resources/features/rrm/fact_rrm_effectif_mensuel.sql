@@ -46,14 +46,25 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
     plutôt qu'un délai de paie : le personnel à 10 mois n'est pas payé
     l'été mais garde un état actif en juillet.
 
-    Attributs : catégorie / corps / lieu de cette période et ancienneté au CSS
-    à date_photo (depuis le premier DATE_ENG).
+    Un employé dont le départ du CSS (fact_rrm_retention : date_depart =
+    fin du dernier emploi actif, même règle que l'événement Départ) tombe
+    le jour même de date_photo n'est PAS compté : l'effectif d'une fin de
+    mois = les personnes qui restent après cette date. Sans cette règle,
+    une personne partie le 30 juin (pic de retraites) était à la fois un
+    départ de la période qui finit le 30 juin et un membre de l'effectif
+    initial de la suivante (« toujours au CSS » à tort).
+
+    Attributs : catégorie / corps / lieu de cette période, ancienneté au CSS
+    à date_photo (depuis le premier DATE_ENG) et expérience dans la
+    catégorie à date_photo (experience_tranche : somme des périodes
+    régulières dans la catégorie, interruptions exclues ; macro
+    rrm_experience_mois).
 
     Utilisée par rrm_report_periode, rrm_report_periode_faits,
     rrm_report_periode_mensuel et rrm_report_dim_mois.
 */
 
-{% set nb_mois = 120 %}
+{% set nb_mois = rrm_var("nb_mois_historique", 120) %}
 
 WITH MOIS AS (
     SELECT
@@ -105,6 +116,7 @@ EN_EMPLOI AS (
         R.matr,
         R.ce,
         R.lt,
+        R.cat_empl,
         ROW_NUMBER() OVER (
             PARTITION BY M.fin_mois, R.matr
             ORDER BY R.date_debut DESC, R.cat_empl
@@ -118,8 +130,18 @@ EN_EMPLOI AS (
         FROM {{ ref("i_pai_hemp") }} AS H
         WHERE H.matr = R.matr
           AND {{ rrm_est_etat_actif("H.etat") }}
+          AND NOT EXISTS (SELECT 1 FROM {{ ref("corps_exclus") }} AS CE WHERE CE.corp_empl = H.corp_empl)
           AND H.date_eff <= M.date_photo
           AND (H.date_fin IS NULL OR H.date_fin >= M.date_photo)
+    )
+    -- Départ le jour de la photo : n'est plus dans l'effectif de fin de mois
+    AND NOT EXISTS (
+        SELECT 1
+        FROM {{ ref("fact_rrm_retention") }} AS DEP
+        WHERE DEP.matr = R.matr
+          AND DEP.est_periode_recente_matr = 1
+          AND DEP.statut_emploi = 'Démission'
+          AND DEP.date_depart = M.date_photo
     )
 )
 
@@ -129,7 +151,9 @@ SELECT
     -- Codes seulement : libellés et catégorie dans les dimensions du core
     E.ce AS corp_empl,
     E.lt AS lieu_trav,
-    T.tranche AS anciennete_tranche
+    T.tranche AS anciennete_tranche,
+    -- Expérience dans la catégorie à date_photo (macro rrm_experience_mois)
+    TX.tranche AS experience_tranche
 
 FROM EN_EMPLOI AS E
 
@@ -147,5 +171,13 @@ CROSS APPLY (
 INNER JOIN {{ ref("dim_rrm_tranche_duree") }} AS T
     ON A.anciennete_mois >= T.mois_min
     AND (T.mois_max IS NULL OR A.anciennete_mois < T.mois_max)
+
+CROSS APPLY (
+    SELECT {{ rrm_experience_mois("E.matr", "E.cat_empl", "E.date_photo") }} AS experience_mois
+) AS X
+
+INNER JOIN {{ ref("dim_rrm_tranche_duree") }} AS TX
+    ON X.experience_mois >= TX.mois_min
+    AND (TX.mois_max IS NULL OR X.experience_mois < TX.mois_max)
 
 WHERE E.rang = 1

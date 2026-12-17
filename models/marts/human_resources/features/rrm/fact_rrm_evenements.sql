@@ -48,12 +48,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
     Le motif est le premier ETAT C (sauf C10) qui suit la fin du dernier
     emploi actif ; description de pai_tab_etat_empl. Plusieurs codes le
     même jour : un code autre que C01 (autre emploi au CSS) ou C99
-    (à extraire), puis le plus petit code. Un matricule qui a encore un
+    (à extraire), puis le plus petit code (codes secondaires : variable
+    dashboards.rrm.motifs_secondaires). Un matricule qui a encore un
     emploi actif dans pai_hemp n'a pas de motif (NULL).
 
     Attributs : catégorie / corps / lieu de la période concernée (catégorie
     obtenue pour un mouvement, dernière catégorie pour un départ) et
     ancienneté au CSS à la date de l'événement (depuis le premier DATE_ENG).
+    experience_tranche : expérience dans cette catégorie à la date de
+    l'événement (somme des périodes régulières de la catégorie,
+    interruptions exclues ; macro rrm_experience_mois).
 
     fin_mois : dernier jour du mois de l'événement.
 
@@ -79,7 +83,7 @@ WITH PERIODES AS (
 EVENEMENTS AS (
     -- Embauche
     SELECT
-        P.matr, P.ce, P.lt,
+        P.matr, P.ce, P.lt, P.cat_empl,
         'Embauche' AS type_evenement,
         P.date_debut AS date_evenement
     FROM PERIODES AS P
@@ -89,7 +93,7 @@ EVENEMENTS AS (
 
     -- mouvement : première période d'une catégorie autre que la première
     SELECT
-        P.matr, P.ce, P.lt,
+        P.matr, P.ce, P.lt, P.cat_empl,
         'Mouvement',
         P.date_debut
     FROM PERIODES AS P
@@ -100,7 +104,7 @@ EVENEMENTS AS (
 
     -- Départ du CSS
     SELECT
-        P.matr, P.ce, P.lt,
+        P.matr, P.ce, P.lt, P.cat_empl,
         'Départ',
         P.date_depart
     FROM PERIODES AS P
@@ -112,6 +116,8 @@ HEMP_DEPARTS AS (
     SELECT H.matr, H.etat, H.date_eff, H.date_fin
     FROM {{ ref("i_pai_hemp") }} AS H
     WHERE H.matr IN (SELECT matr FROM EVENEMENTS WHERE type_evenement = 'Départ')
+      -- Corps exclus (seed corps_exclus) : ni emploi actif ni motif de départ
+      AND NOT EXISTS (SELECT 1 FROM {{ ref("corps_exclus") }} AS CE WHERE CE.corp_empl = H.corp_empl)
 ),
 
 -- Fin du dernier emploi actif (ETAT autre que C, ou C10)
@@ -130,7 +136,7 @@ MOTIFS AS (
             PARTITION BY H.matr
             ORDER BY
                 H.date_eff,
-                CASE WHEN H.etat IN ('C01', 'C99') THEN 1 ELSE 0 END,
+                CASE WHEN H.etat IN ({% for c in rrm_var("motifs_secondaires", ["C01", "C99"]) %}'{{ c }}'{{ ", " if not loop.last }}{% endfor %}) THEN 1 ELSE 0 END,
                 H.etat
         ) AS rang
     FROM HEMP_DEPARTS AS H
@@ -151,7 +157,11 @@ SELECT
     E.ce AS corp_empl,
     E.lt AS lieu_trav,
     -- Ancienneté au CSS à la date de l'événement
-    T.tranche AS anciennete_tranche
+    T.tranche AS anciennete_tranche,
+    -- Expérience dans la catégorie de l'événement, à sa date
+    -- (macro rrm_experience_mois) : 0-3 mois pour une embauche ou une
+    -- première entrée dans une catégorie
+    TX.tranche AS experience_tranche
 
 FROM EVENEMENTS AS E
 
@@ -169,6 +179,14 @@ CROSS APPLY (
 INNER JOIN {{ ref("dim_rrm_tranche_duree") }} AS T
     ON A.anciennete_mois >= T.mois_min
     AND (T.mois_max IS NULL OR A.anciennete_mois < T.mois_max)
+
+CROSS APPLY (
+    SELECT {{ rrm_experience_mois("E.matr", "E.cat_empl", "E.date_evenement") }} AS experience_mois
+) AS X
+
+INNER JOIN {{ ref("dim_rrm_tranche_duree") }} AS TX
+    ON X.experience_mois >= TX.mois_min
+    AND (TX.mois_max IS NULL OR X.experience_mois < TX.mois_max)
 
 LEFT JOIN MOTIFS AS MOT
     ON E.matr = MOT.matr

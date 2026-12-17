@@ -201,6 +201,13 @@ vars:
         direction_generale:
             suivi_etc:
                 use_adjust_nomen_unit_adm: replaceme
+        rrm: # Rétention, roulement et mouvement du personnel (l'année scolaire commence au mois mois_reference)
+            date_reference: replaceme # null (date du jour) ou une date passée à rejouer, ex. '2026-06-30'
+            seuil_inactivite_jours: replaceme # 14 : encore un emploi actif, mais aucun paiement régulier depuis 14 jours ou plus = Inactif
+            tolerance_paiement_jours: replaceme # 14 : une paie versée jusqu'à 14 jours après la fin d'une période d'emploi la prolonge (normalement = cycle de paie, comme seuil_inactivite_jours)
+            seuil_petit_groupe: replaceme # 10 : groupes de moins de 10 personnes affichés sans couleur (points chauds, rétention annuelle par catégorie)
+            nb_mois_historique: replaceme # 120 : profondeur de l'historique de l'effectif mensuel (limite aussi les périodes de la seed periodes)
+            etats_c_actifs: replaceme # ['C10'] : ETAT C considérés comme un emploi actif (C10 = mise à pied cyclique)
+            motifs_secondaires: replaceme # ['C01', 'C99'] : motifs de départ retenus en dernier si plusieurs ETAT C le même jour
 
-    # Le mois de référence pour le début de l'année -- Indiquez en 2 caractères comme, 01, 02, 03, ..., 10, 11, 12
     mois_reference: 07

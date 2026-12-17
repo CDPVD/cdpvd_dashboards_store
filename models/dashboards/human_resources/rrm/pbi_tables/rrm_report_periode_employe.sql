@@ -41,6 +41,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
             le plus récent (mouvement avant embauche le même jour).
             « - » : présent sans changement pendant la période.
       date_dernier_evenement_periode : date de cet événement.
+      statut_fin_periode : Actif (dans l'effectif à date_fin), Parti
+            (départ du CSS au plus tard à date_fin) ou Inactif (ni l'un ni
+            l'autre : encore un emploi actif, hors de l'effectif régulier).
+            Icône de la liste nominative (mesure « Statut (période) »).
 
     Relations Power BI : cle_periode_matr (BIGINT, macro rrm_cle_periode_matr)
     -> rrm_report_periode_faits et
@@ -75,6 +79,22 @@ EVENEMENTS AS (
     WHERE F.embauche = 1 OR F.depart = 1 OR F.mouvement = 1
 ),
 
+-- Statut à la fin de la période (photo de l'effectif final, date_fin)
+FINAUX AS (
+    SELECT DISTINCT P.[Période] AS periode, EM.matr
+    FROM P
+    INNER JOIN {{ ref("fact_rrm_effectif_mensuel") }} AS EM
+        ON EM.fin_mois = P.date_fin
+),
+
+PARTIS AS (
+    SELECT DISTINCT P.[Période] AS periode, EV.matr
+    FROM P
+    INNER JOIN {{ ref("fact_rrm_evenements") }} AS EV
+        ON EV.type_evenement = 'Départ'
+        AND EV.fin_mois <= P.date_fin
+),
+
 DERNIER AS (
     SELECT
         periode,
@@ -96,9 +116,23 @@ SELECT
     E.periode,
     E.matr,
     COALESCE(D.type_evenement, '-') AS dernier_evenement_periode,
-    D.date_evenement AS date_dernier_evenement_periode
+    D.date_evenement AS date_dernier_evenement_periode,
+    -- Actif : dans l'effectif à la fin de la période ; Parti : départ du CSS
+    -- au plus tard à la fin de la période ; Inactif : ni l'un ni l'autre
+    -- (encore un emploi actif, mais hors de l'effectif régulier)
+    CASE
+        WHEN F.matr IS NOT NULL THEN 'Actif'
+        WHEN PA.matr IS NOT NULL THEN 'Parti'
+        ELSE 'Inactif'
+    END AS statut_fin_periode
 FROM EMPLOYES AS E
 LEFT JOIN DERNIER AS D
     ON D.periode = E.periode
     AND D.matr = E.matr
     AND D.rang = 1
+LEFT JOIN FINAUX AS F
+    ON F.periode = E.periode
+    AND F.matr = E.matr
+LEFT JOIN PARTIS AS PA
+    ON PA.periode = E.periode
+    AND PA.matr = E.matr

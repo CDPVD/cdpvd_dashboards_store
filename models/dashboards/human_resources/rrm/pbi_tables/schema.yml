@@ -4,10 +4,13 @@ models:
 
   - name: rrm_report_employe
     description: >
-      Dimension Employé(e) : une ligne par employé du RRM avec Nom complet
-      (segment Employé(e)), statut_emploi (Actif, Inactif, Démission), qui
-      donne l'icône de rrm_report_employe_emplois, et dernier_evenement
-      (segment Dernier événement).
+      Dimension Employé(e) : une ligne par employé du RRM. Power BI importe
+      matr, Nom complet (segment Employé(e)) et port_attache (segment Port
+      d'attache, valeur actuelle du dossier). Filtre rrm_report_periode_employe,
+      rrm_report_retention_annuelle et rrm_report_employe_emplois par matr.
+      statut_emploi et dernier_evenement (état à aujourd'hui) ne sont pas
+      importés : l'icône de statut et le segment Dernier événement viennent de
+      rrm_report_periode_employe (état dans la période choisie).
     columns:
       - name: matr
         tests:
@@ -24,14 +27,25 @@ models:
                 - Embauche
                 - Mouvement
                 - Départ
+      - name: port_attache
+        description: >
+          Port d'attache du dossier (pai_dos.lieu_trav, libellé de
+          dim_mapper_workplace) ; valeur actuelle, non historisée.
+        tests:
+          - not_null
 
   - name: rrm_report_periode
     description: >
-      Tranches du segment « Depuis l'événement » (0-3 mois à 5 ans et +),
-      lues comme des fenêtres dans le passé : date_debut (photo de
+      Périodes du segment « Période », lues dans la seed periodes
+      (adaptable par chaque CSS), comme des fenêtres dans le passé : date_debut (photo de
       l'effectif initial, mois_max mois avant le dernier mois), date_fin
       (photo de l'effectif final, mois_min mois avant), Ordre (tri), Mois
-      (durée) et facteur_annualisation (12 / Mois).
+      (durée) et facteur_annualisation (12 / Mois). Textes du rapport
+      calculés ici plutôt qu'en DAX : periode_affichee, titre_embauches_departs_mouvements,
+      titre_liste_nominative et texte_annualisation. seuil_petit_groupe
+      (variable dashboards.rrm.seuil_petit_groupe, même valeur sur toutes les
+      lignes) : seuil des couleurs des points chauds et de la rétention
+      annuelle par catégorie, lu par la mesure DAX Seuil petit groupe.
     columns:
       - name: Période
         tests:
@@ -47,7 +61,8 @@ models:
       ligne. Colonnes additives pour Power BI (SUM) : effectif_initial,
       effectif_final, effectif_moyen, embauche, depart, mouvement, retenu,
       autre_sortie, autre_entree, variation_interne, depart_annualise,
-      mouvement_annualise. Balance sous tout filtre : initial + embauche
+      mouvement_annualise, depart_effectif_initial, depart_apres_embauche
+      (somme = depart), autre_sortie_effectif_initial. Balance sous tout filtre : initial + embauche
       - depart - autre_sortie + autre_entree + variation_interne = final.
     columns:
       - name: cle_periode_matr
@@ -78,9 +93,18 @@ models:
           Présent dans l'effectif final sans être retenu ni embauché pendant
           la période (retour de congé, reprise de paie régulière, retour
           après départ sans nouvelle embauche).
+      - name: est_effectif_initial
+        description: >
+          1 si l'employé est dans l'effectif initial de la période (toutes ses
+          lignes). Départ avec 1 = « départ » ; départ avec 0 = « embauché
+          parti ». Sert de filtre aux mesures descriptives de Power BI.
+        tests:
+          - not_null
+          - accepted_values:
+              values: [0, 1]
       - name: variation_interne
         description: >
-          Changement de corps, d'unité ou de tranche d'ancienneté entre le
+          Changement de corps, d'unité, de tranche d'ancienneté ou d'expérience entre le
           début, les événements et la fin (+/-). Somme nulle par employé ;
           fait balancer les cartes quand un segment est actif.
 
@@ -102,21 +126,23 @@ models:
               to: ref('rrm_report_periode_employe')
               field: cle_periode_matr
 
-  - name: rrm_report_cohorte_embauche
+  - name: rrm_report_retention_annuelle
     description: >
-      Cohortes d'embauche (page Intégration des nouveaux employés) : une ligne
-      par embauche x mois depuis l'embauche (0 à 60, mois écoulés seulement).
-      present = encore en emploi régulier au CSS à la fin du mois.
-      Taux de survie = SUM(present) / SUM(observe).
+      Rétention annuelle de l'ensemble des employés réguliers (onglet
+      Rétention des employés) : une ligne par année scolaire x employé de
+      l'effectif régulier au 30 juin de début d'année. depart = événement
+      Départ avant le 30 juin suivant ; retenu = 1 - depart. Taux de
+      rétention annuel = SUM(retenu) / SUM(initial). Années complètes
+      seulement. Attributs au 30 juin de début d'année.
     tests:
       - core_dashboards_store.resolution:
           combination_of_columns:
+            - annee_scolaire
             - matr
-            - mois_depuis_embauche
 
   - name: rrm_report_employe_emplois
     description: >
-      Liste nominative (page Mouvement des employés) : tous les emplois,
+      Liste nominative (onglet Liste nominative) : tous les emplois,
       actuels et passés, de chaque employé, résumés à aujourd'hui. Aucune
       période : les segments choisissent les personnes par matricule (mesure
       Filtre liste nominative). Relié à rrm_report_employe (matr).
@@ -139,6 +165,15 @@ models:
         tests:
           - unique
           - not_null
+      - name: statut_fin_periode
+        description: >
+          Statut à la fin de la période : Actif (dans l'effectif final),
+          Parti (départ du CSS au plus tard à la fin) ou Inactif. Icône de la
+          liste nominative.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Actif', 'Inactif', 'Parti']
       - name: dernier_evenement_periode
         description: >
           Dernier événement compté dans les cartes de la période (un départ
@@ -147,21 +182,3 @@ models:
           - not_null
           - accepted_values:
               values: ['Embauche', 'Mouvement', 'Départ', '-']
-
-  - name: rrm_report_pont_annee_embauche
-    description: >
-      Pont du segment « Embauchés depuis » en cumul : une ligne par embauche x
-      année scolaire de début du cumul (embauches de cette année et des
-      suivantes). Relié à rrm_report_cohorte_embauche (matr), plusieurs à
-      plusieurs, filtrage du pont vers la cohorte seulement.
-    tests:
-      - core_dashboards_store.resolution:
-          combination_of_columns:
-            - matr
-            - embauche_depuis
-    columns:
-      - name: matr
-      - name: embauche_depuis
-        description: Libellé « Depuis AAAA-AAAA ».
-      - name: embauche_depuis_ordre
-        description: Ordre de tri du libellé (première année de l'année scolaire).

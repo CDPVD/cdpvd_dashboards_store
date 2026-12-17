@@ -37,8 +37,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                    (libellés de dim_mapper_job_group / dim_mapper_workplace du core).
       etat       : ETAT de la dernière ligne.
 
-    employe : icône de statut au CSS (rrm_report_employe.statut_emploi)
-      + nom + matricule, pour la ligne repliée de la matrice.
+    employe : nom + matricule (sans icône : le statut à la fin de la période
+      choisie vient de rrm_report_periode_employe.statut_fin_periode).
     Relation Power BI : matr -> rrm_report_employe.matr.
 */
 
@@ -74,15 +74,9 @@ RESUME AS (
 
 SELECT
     R.matr,
-    CONCAT(
-        CASE EMP.statut_emploi
-            WHEN 'Actif' THEN N'🟢 '
-            WHEN 'Inactif' THEN N'🟡 '
-            WHEN 'Démission' THEN N'🔴 '
-            ELSE ''
-        END,
-        EMP.[Nom complet]
-    ) AS employe,
+    -- Nom seulement : l'icône de statut dépend de la période choisie
+    -- (rrm_report_periode_employe.statut_fin_periode, mesure Power BI « Statut (période) »)
+    EMP.[Nom complet] AS employe,
     R.ref_empl,
     CASE
         WHEN R.est_fin = 1

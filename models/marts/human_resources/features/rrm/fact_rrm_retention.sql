@@ -28,7 +28,8 @@
     Statut d'un matricule (statut_emploi) :
       - Démission : départ du CSS = plus aucun emploi actif. Emploi actif =
                     ligne pai_hemp dont l'ETAT n'est pas C (A, P, S) ou est
-                    C10 (mise à pied cyclique). date_depart = fin du dernier
+                    C10 (mise à pied cyclique), hors corps exclus (seed
+                    corps_exclus, ex. 3201 Suppléant). date_depart = fin du dernier
                     emploi actif. Sans ligne active dans pai_hemp : repli
                     sur DATE_FIN_SERV (pai_dos) atteinte.
       - Inactif   : encore un emploi actif (pas un départ), mais aucun
@@ -36,10 +37,6 @@
                     plus (a quitté le régulier, ou dossier dormant)
       - Actif     : encore un emploi actif et payé récemment
 
-    Lecture « entonnoir » dans Power BI, sur est_derniere_periode = 1 :
-    dernière période des actifs d'aujourd'hui + des démissions survenues
-    dans les fenetre_observation_mois derniers mois (les démissions plus
-    anciennes et les inactifs en sont exclus).
     La durée utilisée est duree_emploi_mois_complets.
 */
 
@@ -50,6 +47,8 @@ WITH FIN_ACTIF AS (
         MAX(CAST(H.date_fin AS DATE)) AS fin_dernier_actif
     FROM {{ ref("i_pai_hemp") }} AS H
     WHERE {{ rrm_est_etat_actif("H.etat") }}
+      -- Corps exclus (seed corps_exclus, ex. 3201 Suppléant) : ne gardent pas au CSS
+      AND NOT EXISTS (SELECT 1 FROM {{ ref("corps_exclus") }} AS CE WHERE CE.corp_empl = H.corp_empl)
     GROUP BY H.matr
 ),
 
@@ -73,8 +72,7 @@ STATUT AS (
             ORDER BY PC.date_debut DESC, PC.date_fin DESC
         ) AS rang_recent,
         P.aujourdhui,
-        P.seuil_inactivite_jours,
-        P.fenetre_observation_mois
+        P.seuil_inactivite_jours
     FROM {{ ref("stg_rrm_periodes_continues") }} AS PC
     CROSS JOIN {{ ref("stg_rrm_parametres") }} AS P
     INNER JOIN {{ ref("stg_rrm_dossiers") }} AS D
@@ -123,20 +121,6 @@ INDICATEURS AS (
             WHEN A.statut_emploi = 'Actif' AND A.rang_recent = 1 THEN 1
             ELSE 0
         END AS est_periode_courante,
-        -- Population de l'entonnoir : dernière période des actifs
-        -- + des démissions survenues dans la fenêtre d'observation
-        CASE
-            WHEN A.rang_recent = 1
-             AND (
-                    A.statut_emploi = 'Actif'
-                 OR (
-                        A.statut_emploi = 'Démission'
-                    AND A.date_depart > DATEADD(MONTH, -A.fenetre_observation_mois, A.aujourdhui)
-                    )
-                 )
-                THEN 1
-            ELSE 0
-        END AS est_derniere_periode,
         CASE
             WHEN A.statut_emploi = 'Actif' AND A.rang_recent = 1
                 THEN A.aujourdhui
@@ -164,7 +148,6 @@ SELECT
     IND.est_demission,
     IND.est_en_emploi,
     IND.est_periode_courante,
-    IND.est_derniere_periode,
     -- Période la plus récente du matricule (une seule par matr) : période
     -- courante d'abord, puis la plus récemment terminée. Référence unique
     -- de fact_rrm_evenements et rrm_report_employe.

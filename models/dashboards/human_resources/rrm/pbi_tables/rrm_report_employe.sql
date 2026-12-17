@@ -40,10 +40,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
                       ou Départ (segment « Dernier événement »). Un départ
                       est toujours le dernier événement (certaines dates de
                       départ anciennes précèdent l'embauche dans pai_hemp).
+      port_attache  : port d'attache du dossier (pai_dos.lieu_trav), avec
+                      le libellé de dim_mapper_workplace. Valeur actuelle,
+                      non historisée (segment « Port d'attache »). Différent
+                      du lieu de chaque emploi (pai_dos_empl.lieu_trav).
 
     Relations Power BI (matr) : rrm_report_periode_faits,
     rrm_report_periode_mensuel, rrm_report_employe_emplois,
-    rrm_report_cohorte_embauche.
+    rrm_report_retention_annuelle.
 */
 
 -- Dernier événement de chaque employé
@@ -65,7 +69,8 @@ SELECT
     S.matr,
     CONCAT(dos.nom, ', ', dos.prnom) AS [Nom complet],
     S.statut_emploi,
-    DEV.type_evenement AS dernier_evenement
+    DEV.type_evenement AS dernier_evenement,
+    COALESCE(WP.workplace_name, dos.lieu_trav, 'Non défini') AS port_attache
 
 -- Période la plus récente du matricule (fact_rrm_retention)
 FROM {{ ref("fact_rrm_retention") }} AS S
@@ -77,6 +82,10 @@ INNER JOIN {{ ref("dim_employees") }} AS emp
 -- Nom et prénom : retirés de dim_employees dans le core (v0.23.1)
 INNER JOIN {{ ref("i_pai_dos") }} AS dos
     ON S.matr = dos.matr
+
+-- Port d'attache : libellé de l'unité (mapper du CSS)
+LEFT JOIN {{ ref("dim_mapper_workplace") }} AS WP
+    ON dos.lieu_trav = WP.workplace
 
 LEFT JOIN DERNIER_EV AS DEV
     ON S.matr = DEV.matr

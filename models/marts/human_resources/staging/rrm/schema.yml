@@ -4,8 +4,10 @@ models:
 
   - name: stg_rrm_parametres
     description: >
-      Paramètres du RRM (une seule ligne) : date de référence, seuil
-      d'inactivité et fenêtre d'observation de l'entonnoir.
+      Paramètres du RRM (une seule ligne) : date de référence (aujourdhui :
+      variable dashboards.rrm.date_reference, ou la date du jour si elle est
+      nulle) et seuil d'inactivité en jours (variable
+      dashboards.rrm.seuil_inactivite_jours).
     config:
       tags:
         - rrm
